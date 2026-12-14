@@ -19,7 +19,46 @@ from PIL import Image, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+FONTS_DIR = os.path.join(ASSETS_DIR, "fonts")
 CONFIG_PATH = os.path.join(BASE_DIR, "profile_config.json")
+
+_FONT_SPEC = {
+    "display-700": ("SF Pro Display", 700, "SFProDisplay-Bold.woff2"),
+    "display-800": ("SF Pro Display", 800, "SFProDisplay-Heavy.woff2"),
+    "text-400": ("SF Pro Text", 400, "SFProText-Regular.woff2"),
+    "text-600": ("SF Pro Text", 600, "SFProText-Semibold.woff2"),
+    "text-700": ("SF Pro Text", 700, "SFProText-Bold.woff2"),
+    "text-800": ("SF Pro Text", 800, "SFProText-Heavy.woff2"),
+    "mono-400": ("SF Mono", 400, "SFMono-Regular.woff2"),
+    "mono-600": ("SF Mono", 600, "SFMono-Semibold.woff2"),
+    "mono-700": ("SF Mono", 700, "SFMono-Bold.woff2"),
+    "mono-800": ("SF Mono", 800, "SFMono-Heavy.woff2"),
+}
+
+_FONT_CACHE: dict[str, str] = {}
+SANS_STACK = "'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif"
+DISP_STACK = "'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif"
+MONO_STACK = "'SF Mono', ui-monospace, Menlo, monospace"
+
+
+def _font_faces_css(keys: tuple[str, ...]) -> str:
+    rules = []
+    for k in keys:
+        family, weight, fname = _FONT_SPEC[k]
+        if k not in _FONT_CACHE:
+            fpath = os.path.join(FONTS_DIR, fname)
+            if os.path.isfile(fpath):
+                with open(fpath, "rb") as fh:
+                    _FONT_CACHE[k] = base64.b64encode(fh.read()).decode("ascii")
+            else:
+                _FONT_CACHE[k] = ""
+        b64 = _FONT_CACHE[k]
+        if b64:
+            rules.append(
+                f"  @font-face {{ font-family: '{family}'; font-weight: {weight}; font-style: normal; "
+                f"src: url('data:font/woff2;base64,{b64}') format('woff2'); }}"
+            )
+    return "\n".join(rules)
 
 HUD = {
     "bg_0": "#040812",
@@ -439,23 +478,24 @@ def build_hero_svg(cfg: dict, hd_b64: str, logo_b64: str) -> str:
   </clipPath>
 </defs>
 <style>
-  text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .hdrTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
-  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; letter-spacing: 0.7px; }}
+{_font_faces_css(("display-800", "text-600", "mono-600", "mono-700", "mono-800"))}
+  text {{ font-family: {SANS_STACK}; }}
+  .hdrTitle {{ font-family: {MONO_STACK}; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
+  .hdrBadge {{ font-family: {MONO_STACK}; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; letter-spacing: 0.7px; }}
   .ch {{ fill-opacity: 0; animation: typeChar 0.045s linear forwards; }}
-  .heroName {{ font-weight: 800; fill: {HUD['text']}; letter-spacing: -0.5px; }}
-  .heroRole {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {HUD['cyan']}; }}
-  .mottoTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: {HUD['sub']}; }}
-  .quoteTxt {{ font-size: 13px; font-weight: 600; fill: {HUD['text']}; }}
-  .phrase {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {HUD['cyan']}; opacity: 0; }}
+  .heroName {{ font-family: {DISP_STACK}; font-weight: 800; fill: {HUD['text']}; letter-spacing: -0.6px; }}
+  .heroRole {{ font-family: {MONO_STACK}; font-weight: 600; fill: {HUD['cyan']}; }}
+  .mottoTxt {{ font-family: {MONO_STACK}; font-size: 12px; font-weight: 600; fill: {HUD['sub']}; }}
+  .quoteTxt {{ font-family: {SANS_STACK}; font-size: 13px; font-weight: 600; fill: {HUD['text']}; }}
+  .phrase {{ font-family: {MONO_STACK}; font-weight: 600; fill: {HUD['cyan']}; opacity: 0; }}
   .p1 {{ animation: cyclePhrase 12s linear infinite 1.5s; }}
   .p2 {{ animation: cyclePhrase 12s linear infinite 5.5s; }}
   .p3 {{ animation: cyclePhrase 12s linear infinite 9.5s; }}
   .cur {{ fill: {HUD['amber']}; animation: blink 0.8s steps(2, start) infinite; }}
-  .capCode {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 800; }}
-  .capLbl {{ font-size: 11px; font-weight: 600; fill: {HUD['sub']}; }}
-  .nodeTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 800; }}
-  .hudCap {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['muted']}; letter-spacing: 0.6px; }}
+  .capCode {{ font-family: {MONO_STACK}; font-size: 10px; font-weight: 800; }}
+  .capLbl {{ font-family: {SANS_STACK}; font-size: 11px; font-weight: 600; fill: {HUD['sub']}; }}
+  .nodeTxt {{ font-family: {MONO_STACK}; font-size: 9.5px; font-weight: 800; }}
+  .hudCap {{ font-family: {MONO_STACK}; font-size: 10.5px; font-weight: 700; fill: {HUD['muted']}; letter-spacing: 0.6px; }}
   .ringCW {{ transform-origin: {ocx}px {ocy}px; animation: spinCW 38s linear infinite; }}
   .ringCCW {{ transform-origin: {ocx}px {ocy}px; animation: spinCCW 28s linear infinite; }}
   @keyframes spinCW {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
@@ -556,15 +596,16 @@ def build_projects_svg(cfg: dict, data: dict, logo_b64: str) -> str:
   </pattern>
 </defs>
 <style>
-  text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .hdrTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
-  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; }}
-  .modTag {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: {HUD['muted']}; }}
-  .repoTitle {{ font-weight: 700; fill: {HUD['text']}; }}
-  .langBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; }}
-  .repoDesc {{ font-size: 12px; fill: {HUD['sub']}; }}
-  .repoMeta {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 600; fill: {HUD['muted']}; }}
-  .repoDate {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {HUD['dim']}; }}
+{_font_faces_css(("text-400", "text-700", "mono-400", "mono-600", "mono-700"))}
+  text {{ font-family: {SANS_STACK}; }}
+  .hdrTitle {{ font-family: {MONO_STACK}; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
+  .hdrBadge {{ font-family: {MONO_STACK}; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; }}
+  .modTag {{ font-family: {MONO_STACK}; font-size: 9.5px; font-weight: 700; fill: {HUD['muted']}; }}
+  .repoTitle {{ font-family: {SANS_STACK}; font-weight: 700; fill: {HUD['text']}; }}
+  .langBadge {{ font-family: {MONO_STACK}; font-size: 9.5px; font-weight: 700; }}
+  .repoDesc {{ font-family: {SANS_STACK}; font-size: 12px; fill: {HUD['sub']}; }}
+  .repoMeta {{ font-family: {MONO_STACK}; font-size: 10.5px; font-weight: 600; fill: {HUD['muted']}; }}
+  .repoDate {{ font-family: {MONO_STACK}; font-size: 10.5px; fill: {HUD['dim']}; }}
 </style>
 {frame}
 {"".join(cards)}
@@ -652,16 +693,17 @@ def build_stats_svg(cfg: dict, data: dict, logo_b64: str) -> str:
   </linearGradient>
 </defs>
 <style>
-  text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .hdrTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
-  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; }}
-  .kpiLbl {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: {HUD['muted']}; letter-spacing: 0.6px; }}
-  .kpiVal {{ font-size: 25px; font-weight: 800; fill: {HUD['text']}; }}
-  .panelTitle {{ font-size: 13.5px; font-weight: 700; fill: {HUD['text']}; }}
-  .panelSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: {HUD['cyan']}; }}
-  .axisTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; fill: {HUD['dim']}; }}
-  .langName {{ font-size: 12px; font-weight: 600; fill: {HUD['sub']}; }}
-  .langPct {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {HUD['muted']}; }}
+{_font_faces_css(("display-800", "text-600", "text-700", "mono-400", "mono-600", "mono-700"))}
+  text {{ font-family: {SANS_STACK}; }}
+  .hdrTitle {{ font-family: {MONO_STACK}; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
+  .hdrBadge {{ font-family: {MONO_STACK}; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; }}
+  .kpiLbl {{ font-family: {MONO_STACK}; font-size: 10px; font-weight: 700; fill: {HUD['muted']}; letter-spacing: 0.6px; }}
+  .kpiVal {{ font-family: {DISP_STACK}; font-size: 25px; font-weight: 800; fill: {HUD['text']}; }}
+  .panelTitle {{ font-family: {SANS_STACK}; font-size: 13.5px; font-weight: 700; fill: {HUD['text']}; }}
+  .panelSub {{ font-family: {MONO_STACK}; font-size: 11px; font-weight: 600; fill: {HUD['cyan']}; }}
+  .axisTxt {{ font-family: {MONO_STACK}; font-size: 10px; fill: {HUD['dim']}; }}
+  .langName {{ font-family: {SANS_STACK}; font-size: 12px; font-weight: 600; fill: {HUD['sub']}; }}
+  .langPct {{ font-family: {MONO_STACK}; font-size: 11px; fill: {HUD['muted']}; }}
   .drawLine {{ stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 1.8s ease-out 0.2s forwards; }}
   @keyframes draw {{ to {{ stroke-dashoffset: 0; }} }}
 </style>
@@ -692,10 +734,11 @@ def build_footer_svg(cfg: dict, logo_b64: str) -> str:
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="MantOS Footer">
 <title>{esc(cfg['name'])} — MantOS Portfolio</title>
 <style>
-  text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .ftName {{ font-size: 13px; font-weight: 800; fill: {HUD['text']}; letter-spacing: 0.3px; }}
-  .ftMid {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {HUD['cyan']}; }}
-  .ftRight {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {HUD['muted']}; }}
+{_font_faces_css(("text-800", "mono-400"))}
+  text {{ font-family: {SANS_STACK}; }}
+  .ftName {{ font-family: {SANS_STACK}; font-size: 13px; font-weight: 800; fill: {HUD['text']}; letter-spacing: 0.3px; }}
+  .ftMid {{ font-family: {MONO_STACK}; font-size: 11px; fill: {HUD['cyan']}; }}
+  .ftRight {{ font-family: {MONO_STACK}; font-size: 10.5px; fill: {HUD['muted']}; }}
 </style>
   <rect width="{W}" height="{H}" rx="4" fill="{HUD['surface']}"/>
   <rect x="0.6" y="0.6" width="{W-1.2}" height="{H-1.2}" rx="3.6" fill="none" stroke="{HUD['border']}" stroke-width="1"/>
