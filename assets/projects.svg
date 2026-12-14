@@ -1,76 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 386" width="760" height="386" role="img" aria-label="Featured Software Repositories">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" role="img" aria-label="Deployed Software Modules">
 <title>Mantra Riziya — Featured Software</title>
+<defs>
+  <linearGradient id="hudBg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#040812"/>
+    <stop offset="100%" stop-color="#081020"/>
+  </linearGradient>
+  <pattern id="techGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M24 0 H0 V24" fill="none" stroke="#1B2E4B" stroke-width="0.45" stroke-opacity="0.45"/>
+  </pattern>
+</defs>
 <style>
   text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  .hdrTitle { font-size: 13px; font-weight: 700; fill: #F8FAFC; }
-  .hdrBadge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #38BDF8; }
+  .hdrTitle { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #F8FAFC; letter-spacing: 0.5px; }
+  .hdrBadge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #22D3EE; }
+  .modTag { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #94A3B8; }
   .repoTitle { font-weight: 700; fill: #F8FAFC; }
-  .langBadge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: #38BDF8; }
-  .repoDesc { font-size: 12.2px; fill: #CBD5E1; }
-  .repoMeta { font-size: 11.5px; font-weight: 600; fill: #94A3B8; }
+  .langBadge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; }
+  .repoDesc { font-size: 12px; fill: #CBD5E1; }
+  .repoMeta { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 600; fill: #94A3B8; }
   .repoDate { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: #64748B; }
 </style>
-  <rect width="760" height="386" rx="8" fill="#070D19"/>
-  <rect x="0.6" y="0.6" width="758.8" height="384.8" rx="7.6" fill="none" stroke="#1E293B" stroke-width="1.2"/>
-  
-  <path d="M8 0 H752 A8 8 0 0 1 760 8 V40 H0 V8 A8 8 0 0 1 8 0 Z" fill="#0F172A"/>
-  <line x1="0" y1="40" x2="760" y2="40" stroke="#1E293B" stroke-width="1"/>
+
+  <rect width="760" height="390" rx="4" fill="url(#hudBg)"/>
+  <rect width="760" height="390" rx="4" fill="url(#techGrid)"/>
+  <rect x="0.6" y="0.6" width="758.8" height="388.8" rx="3.6" fill="none" stroke="#1B2E4B" stroke-width="1"/>
+  <path d="M1 16 V1 H16" fill="none" stroke="#22D3EE" stroke-width="1.6"/><path d="M744 1 H759 V16" fill="none" stroke="#22D3EE" stroke-width="1.6"/><path d="M1 374 V389 H16" fill="none" stroke="#22D3EE" stroke-width="1.6"/><path d="M744 389 H759 V374" fill="none" stroke="#22D3EE" stroke-width="1.6"/>
+  <rect x="1" y="1" width="758" height="38" fill="#0B1528" fill-opacity="0.94"/>
+  <line x1="1" y1="39" x2="759" y2="39" stroke="#284B78" stroke-width="1"/>
   <image href="data:image/webp;base64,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" x="16" y="10" width="20" height="20"/>
-  <text x="44" y="25" class="hdrTitle">Featured Software &amp; Repositories</text>
-  <rect x="582" y="9" width="162" height="22" rx="4" fill="#0B1222" stroke="#334155" stroke-width="1"/>
-  <circle cx="595" cy="20" r="3" fill="#10B981"/>
-  <text x="605" y="24" class="hdrBadge">43 PUBLIC REPOS</text>
-  
+  <text x="44" y="25" class="hdrTitle">DEPLOYED MODULES // FEATURED BUILDS</text>
+  <rect x="594" y="9" width="150" height="22" rx="3" fill="#040812" stroke="#0E4B68" stroke-width="1"/>
+  <rect x="602" y="16" width="6" height="6" rx="1" fill="#10B981"/>
+  <text x="614" y="24" class="hdrBadge">43 REPOS</text>
+
   <g>
-    <rect x="24" y="58" width="346" height="142" rx="6" fill="#111C33" stroke="#1E293B" stroke-width="1"/>
-    <rect x="24" y="58" width="346" height="3" rx="1.5" fill="#38BDF8"/>
-    <text x="42" y="90" class="repoTitle" font-size="16.5px">IconForge</text>
-    <rect x="302" y="74" width="52" height="20" rx="4" fill="#0B1222" stroke="#1E293B" stroke-width="0.9"/>
-    <text x="328" y="88" text-anchor="middle" class="langBadge">Python</text>
-    <text x="42" y="120" class="repoDesc">Multi-resolution Windows .ICO &amp; complete web</text><text x="42" y="138" class="repoDesc">favicon pack studio built with Python, Cust…</text>
-    <line x1="42" y1="162" x2="352" y2="162" stroke="#1E293B" stroke-width="1"/>
-    <path d="M46 175 L48 179 L52 180 L49 182.5 L50 186.5 L46 184.5 L42 186.5 L43 182.5 L40 180 L44 179 Z" fill="#FBBF24"/>
-    <text x="58" y="185" class="repoMeta">0</text>
-    <text x="90" y="185" class="repoMeta">Forks: 0</text>
-    <text x="352" y="185" text-anchor="end" class="repoDate">Updated 2026-12-12</text>
+    <rect x="24" y="58" width="346" height="142" rx="3" fill="#0E1A30" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M24 68 V58 H34" fill="none" stroke="#22D3EE" stroke-width="1.8"/>
+    <rect x="40" y="72" width="48" height="18" rx="2" fill="#040812" stroke="#284B78" stroke-width="0.8"/>
+    <text x="64" y="84.5" text-anchor="middle" class="modTag">MOD-01</text>
+    <text x="96" y="87" class="repoTitle" font-size="16.0px">IconForge</text>
+    <rect x="302" y="72" width="52" height="18" rx="2" fill="#040812" stroke="#22D3EE" stroke-opacity="0.6" stroke-width="0.8"/>
+    <text x="328" y="84.5" text-anchor="middle" class="langBadge" fill="#22D3EE">Python</text>
+    <text x="42" y="124" class="repoDesc">Multi-resolution Windows .ICO &amp; complete web</text><text x="42" y="142" class="repoDesc">favicon pack studio built with Python, Cust…</text>
+    <line x1="40" y1="164" x2="354" y2="164" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M46 177 L48 181 L52 182 L49 184.5 L50 188.5 L46 186.5 L42 188.5 L43 184.5 L40 182 L44 181 Z" fill="#FBBF24"/>
+    <text x="58" y="187" class="repoMeta">0</text>
+    <text x="88" y="187" class="repoMeta">FORKS: 0</text>
+    <text x="354" y="187" text-anchor="end" class="repoDate">2026-12-12</text>
   </g>
   <g>
-    <rect x="390" y="58" width="346" height="142" rx="6" fill="#111C33" stroke="#1E293B" stroke-width="1"/>
-    <rect x="390" y="58" width="346" height="3" rx="1.5" fill="#38BDF8"/>
-    <text x="408" y="90" class="repoTitle" font-size="16.5px">WiFiVault</text>
-    <rect x="668" y="74" width="52" height="20" rx="4" fill="#0B1222" stroke="#1E293B" stroke-width="0.9"/>
-    <text x="694" y="88" text-anchor="middle" class="langBadge">Python</text>
-    <text x="408" y="120" class="repoDesc">Lightweight Python CLI utility for Windows</text><text x="408" y="138" class="repoDesc">to list saved Wi-Fi profiles and reveal sto…</text>
-    <line x1="408" y1="162" x2="718" y2="162" stroke="#1E293B" stroke-width="1"/>
-    <path d="M412 175 L414 179 L418 180 L415 182.5 L416 186.5 L412 184.5 L408 186.5 L409 182.5 L406 180 L410 179 Z" fill="#FBBF24"/>
-    <text x="424" y="185" class="repoMeta">0</text>
-    <text x="456" y="185" class="repoMeta">Forks: 0</text>
-    <text x="718" y="185" text-anchor="end" class="repoDate">Updated 2026-12-12</text>
+    <rect x="390" y="58" width="346" height="142" rx="3" fill="#0E1A30" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M390 68 V58 H400" fill="none" stroke="#22D3EE" stroke-width="1.8"/>
+    <rect x="406" y="72" width="48" height="18" rx="2" fill="#040812" stroke="#284B78" stroke-width="0.8"/>
+    <text x="430" y="84.5" text-anchor="middle" class="modTag">MOD-02</text>
+    <text x="462" y="87" class="repoTitle" font-size="16.0px">WiFiVault</text>
+    <rect x="668" y="72" width="52" height="18" rx="2" fill="#040812" stroke="#22D3EE" stroke-opacity="0.6" stroke-width="0.8"/>
+    <text x="694" y="84.5" text-anchor="middle" class="langBadge" fill="#22D3EE">Python</text>
+    <text x="408" y="124" class="repoDesc">Lightweight Python CLI utility for Windows</text><text x="408" y="142" class="repoDesc">to list saved Wi-Fi profiles and reveal sto…</text>
+    <line x1="406" y1="164" x2="720" y2="164" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M412 177 L414 181 L418 182 L415 184.5 L416 188.5 L412 186.5 L408 188.5 L409 184.5 L406 182 L410 181 Z" fill="#FBBF24"/>
+    <text x="424" y="187" class="repoMeta">0</text>
+    <text x="454" y="187" class="repoMeta">FORKS: 0</text>
+    <text x="720" y="187" text-anchor="end" class="repoDate">2026-12-12</text>
   </g>
   <g>
-    <rect x="24" y="214" width="346" height="142" rx="6" fill="#111C33" stroke="#1E293B" stroke-width="1"/>
-    <rect x="24" y="214" width="346" height="3" rx="1.5" fill="#38BDF8"/>
-    <text x="42" y="246" class="repoTitle" font-size="16.5px">AssetGrab</text>
-    <rect x="302" y="230" width="52" height="20" rx="4" fill="#0B1222" stroke="#1E293B" stroke-width="0.9"/>
-    <text x="328" y="244" text-anchor="middle" class="langBadge">Python</text>
-    <text x="42" y="276" class="repoDesc">Playwright-powered Python 3D asset extractor</text><text x="42" y="294" class="repoDesc">that intercepts network responses to captur…</text>
-    <line x1="42" y1="318" x2="352" y2="318" stroke="#1E293B" stroke-width="1"/>
-    <path d="M46 331 L48 335 L52 336 L49 338.5 L50 342.5 L46 340.5 L42 342.5 L43 338.5 L40 336 L44 335 Z" fill="#FBBF24"/>
-    <text x="58" y="341" class="repoMeta">0</text>
-    <text x="90" y="341" class="repoMeta">Forks: 0</text>
-    <text x="352" y="341" text-anchor="end" class="repoDate">Updated 2026-12-12</text>
+    <rect x="24" y="214" width="346" height="142" rx="3" fill="#0E1A30" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M24 224 V214 H34" fill="none" stroke="#22D3EE" stroke-width="1.8"/>
+    <rect x="40" y="228" width="48" height="18" rx="2" fill="#040812" stroke="#284B78" stroke-width="0.8"/>
+    <text x="64" y="240.5" text-anchor="middle" class="modTag">MOD-03</text>
+    <text x="96" y="243" class="repoTitle" font-size="16.0px">AssetGrab</text>
+    <rect x="302" y="228" width="52" height="18" rx="2" fill="#040812" stroke="#22D3EE" stroke-opacity="0.6" stroke-width="0.8"/>
+    <text x="328" y="240.5" text-anchor="middle" class="langBadge" fill="#22D3EE">Python</text>
+    <text x="42" y="280" class="repoDesc">Playwright-powered Python 3D asset extractor</text><text x="42" y="298" class="repoDesc">that intercepts network responses to captur…</text>
+    <line x1="40" y1="320" x2="354" y2="320" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M46 333 L48 337 L52 338 L49 340.5 L50 344.5 L46 342.5 L42 344.5 L43 340.5 L40 338 L44 337 Z" fill="#FBBF24"/>
+    <text x="58" y="343" class="repoMeta">0</text>
+    <text x="88" y="343" class="repoMeta">FORKS: 0</text>
+    <text x="354" y="343" text-anchor="end" class="repoDate">2026-12-12</text>
   </g>
   <g>
-    <rect x="390" y="214" width="346" height="142" rx="6" fill="#111C33" stroke="#1E293B" stroke-width="1"/>
-    <rect x="390" y="214" width="346" height="3" rx="1.5" fill="#38BDF8"/>
-    <text x="408" y="246" class="repoTitle" font-size="16.5px">SketchColorLines</text>
-    <rect x="668" y="230" width="52" height="20" rx="4" fill="#0B1222" stroke="#1E293B" stroke-width="0.9"/>
-    <text x="694" y="244" text-anchor="middle" class="langBadge">Python</text>
-    <text x="408" y="276" class="repoDesc">RGB scanline vector art visualizer built</text><text x="408" y="294" class="repoDesc">with Python, Tkinter, Pillow, NumPy, and Tu…</text>
-    <line x1="408" y1="318" x2="718" y2="318" stroke="#1E293B" stroke-width="1"/>
-    <path d="M412 331 L414 335 L418 336 L415 338.5 L416 342.5 L412 340.5 L408 342.5 L409 338.5 L406 336 L410 335 Z" fill="#FBBF24"/>
-    <text x="424" y="341" class="repoMeta">0</text>
-    <text x="456" y="341" class="repoMeta">Forks: 0</text>
-    <text x="718" y="341" text-anchor="end" class="repoDate">Updated 2026-12-11</text>
+    <rect x="390" y="214" width="346" height="142" rx="3" fill="#0E1A30" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M390 224 V214 H400" fill="none" stroke="#22D3EE" stroke-width="1.8"/>
+    <rect x="406" y="228" width="48" height="18" rx="2" fill="#040812" stroke="#284B78" stroke-width="0.8"/>
+    <text x="430" y="240.5" text-anchor="middle" class="modTag">MOD-04</text>
+    <text x="462" y="243" class="repoTitle" font-size="16.0px">SketchColorLines</text>
+    <rect x="668" y="228" width="52" height="18" rx="2" fill="#040812" stroke="#22D3EE" stroke-opacity="0.6" stroke-width="0.8"/>
+    <text x="694" y="240.5" text-anchor="middle" class="langBadge" fill="#22D3EE">Python</text>
+    <text x="408" y="280" class="repoDesc">RGB scanline vector art visualizer built</text><text x="408" y="298" class="repoDesc">with Python, Tkinter, Pillow, NumPy, and Tu…</text>
+    <line x1="406" y1="320" x2="720" y2="320" stroke="#1B2E4B" stroke-width="1"/>
+    <path d="M412 333 L414 337 L418 338 L415 340.5 L416 344.5 L412 342.5 L408 344.5 L409 340.5 L406 338 L410 337 Z" fill="#FBBF24"/>
+    <text x="424" y="343" class="repoMeta">0</text>
+    <text x="454" y="343" class="repoMeta">FORKS: 0</text>
+    <text x="720" y="343" text-anchor="end" class="repoDate">2026-12-11</text>
   </g>
 </svg>

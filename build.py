@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Sharp Fluent Dark Studio (RAM / MantOS) Responsive GitHub Profile Generator."""
+"""Signature RAM HUD + MantOS Architecture Responsive GitHub Profile Generator."""
 
 import base64
 from collections import deque
 from datetime import datetime, timedelta, timezone
 import html
 import json
+import math
 import os
 import re
 import subprocess
@@ -20,23 +21,23 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 CONFIG_PATH = os.path.join(BASE_DIR, "profile_config.json")
 
-# Exact RAM / MantOS_Voice_Studio.py Fluent Dark Studio Palette
-STUDIO = {
-    "bg_app": "#070D19",
-    "bg_surface": "#0F172A",
-    "bg_card": "#111C33",
-    "bg_input": "#0B1222",
-    "border": "#1E293B",
-    "border_accent": "#334155",
-    "text_main": "#F8FAFC",
-    "text_sub": "#CBD5E1",
-    "text_muted": "#94A3B8",
-    "text_dim": "#64748B",
-    "blue": "#2563EB",
-    "cyan": "#38BDF8",
-    "green": "#10B981",
+HUD = {
+    "bg_0": "#040812",
+    "bg_1": "#081020",
+    "surface": "#0B1528",
+    "card": "#0E1A30",
+    "border": "#1B2E4B",
+    "border_hi": "#284B78",
+    "cyan": "#22D3EE",
+    "cyan_dim": "#0E4B68",
+    "blue": "#3B82F6",
+    "emerald": "#10B981",
     "amber": "#FBBF24",
     "purple": "#A78BFA",
+    "text": "#F8FAFC",
+    "sub": "#CBD5E1",
+    "muted": "#94A3B8",
+    "dim": "#64748B",
 }
 
 
@@ -217,7 +218,7 @@ def _http_json(url: str, headers: dict, data: bytes | None = None):
 
 def fetch_github_data(username: str) -> dict:
     token = _get_github_token()
-    headers = {"User-Agent": "MantOS-Profile-Studio"}
+    headers = {"User-Agent": "MantOS-HUD-Profile"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
@@ -260,7 +261,6 @@ def fetch_github_data(username: str) -> dict:
             except Exception:
                 r["description"] = f"{r['name']} ({r.get('language') or 'Code'}) project"
 
-    # Active Stack breakdown across all own non-fork public repos by primary language
     all_langs: dict[str, int] = {}
     for r in active_repos:
         lg = r.get("language") or "Other"
@@ -322,16 +322,28 @@ def fetch_github_data(username: str) -> dict:
     }
 
 
-def _studio_header(w: int, title: str, right_badge: str, logo_b64: str) -> str:
+def _hud_frame(w: int, h: int, title: str, right_tag: str, logo_b64: str) -> str:
+    """Crisp tactical HUD container with technical blueprint grid & L-shaped corner brackets."""
     logo_el = f'<image href="{logo_b64}" x="16" y="10" width="20" height="20"/>' if logo_b64 else ""
+    L = 12
+    brackets = (
+        f'<path d="M1 {L+4} V1 H{L+4}" fill="none" stroke="{HUD["cyan"]}" stroke-width="1.6"/>'
+        f'<path d="M{w-L-4} 1 H{w-1} V{L+4}" fill="none" stroke="{HUD["cyan"]}" stroke-width="1.6"/>'
+        f'<path d="M1 {h-L-4} V{h-1} H{L+4}" fill="none" stroke="{HUD["cyan"]}" stroke-width="1.6"/>'
+        f'<path d="M{w-L-4} {h-1} H{w-1} V{h-L-4}" fill="none" stroke="{HUD["cyan"]}" stroke-width="1.6"/>'
+    )
     return f"""
-  <path d="M8 0 H{w-8} A8 8 0 0 1 {w} 8 V40 H0 V8 A8 8 0 0 1 8 0 Z" fill="{STUDIO['bg_surface']}"/>
-  <line x1="0" y1="40" x2="{w}" y2="40" stroke="{STUDIO['border']}" stroke-width="1"/>
+  <rect width="{w}" height="{h}" rx="4" fill="url(#hudBg)"/>
+  <rect width="{w}" height="{h}" rx="4" fill="url(#techGrid)"/>
+  <rect x="0.6" y="0.6" width="{w-1.2}" height="{h-1.2}" rx="3.6" fill="none" stroke="{HUD['border']}" stroke-width="1"/>
+  {brackets}
+  <rect x="1" y="1" width="{w-2}" height="38" fill="{HUD['surface']}" fill-opacity="0.94"/>
+  <line x1="1" y1="39" x2="{w-1}" y2="39" stroke="{HUD['border_hi']}" stroke-width="1"/>
   {logo_el}
   <text x="44" y="25" class="hdrTitle">{esc(title)}</text>
-  <rect x="{w - 178}" y="9" width="162" height="22" rx="4" fill="{STUDIO['bg_input']}" stroke="{STUDIO['border_accent']}" stroke-width="1"/>
-  <circle cx="{w - 165}" cy="20" r="3" fill="{STUDIO['green']}"/>
-  <text x="{w - 155}" y="24" class="hdrBadge">{esc(right_badge)}</text>"""
+  <rect x="{w-166}" y="9" width="150" height="22" rx="3" fill="{HUD['bg_0']}" stroke="{HUD['cyan_dim']}" stroke-width="1"/>
+  <rect x="{w-158}" y="16" width="6" height="6" rx="1" fill="{HUD['emerald']}"/>
+  <text x="{w-146}" y="24" class="hdrBadge">{esc(right_tag)}</text>"""
 
 
 def _typing_tspans(text: str, x: float, y: float, start_delay: float, step: float, cls: str, style_attr: str = "") -> tuple[str, float]:
@@ -344,8 +356,8 @@ def _typing_tspans(text: str, x: float, y: float, start_delay: float, step: floa
 
 
 def build_hero_svg(cfg: dict, hd_b64: str, logo_b64: str) -> str:
-    W, H = 760, 408
-    hdr = _studio_header(W, "MantOS Studio  //  Portfolio", "SYSTEM ONLINE", logo_b64)
+    W, H = 760, 412
+    frame = _hud_frame(W, H, "MANTOS // CORE ARCHITECTURE", "SYS: ACTIVE", logo_b64)
 
     name_txt = cfg["name"]
     role_txt = cfg["role"]
@@ -355,116 +367,147 @@ def build_hero_svg(cfg: dict, hd_b64: str, logo_b64: str) -> str:
     q2 = cfg["quote_line2"]
     phrases = cfg["phrases"][:3]
 
-    name_sz = fit_font_size(name_txt, 412.0, 38.0, min_size=22.0, char_factor=0.58)
-    role_sz = fit_font_size(role_txt, 412.0, 14.5, min_size=11.0, char_factor=0.53)
+    name_sz = fit_font_size(name_txt, 386.0, 38.0, min_size=22.0, char_factor=0.58)
+    role_sz = fit_font_size(role_txt, 386.0, 14.0, min_size=11.0, char_factor=0.53)
 
-    t0 = 0.15
-    name_el, t1 = _typing_tspans(name_txt, 26, 94, t0, 0.036, "heroName", f'font-size="{name_sz}px"')
-    role_el, _ = _typing_tspans(role_txt, 26, 122, t1 + 0.05, 0.015, "heroRole", f'font-size="{role_sz}px"')
+    t0 = 0.12
+    name_el, t1 = _typing_tspans(name_txt, 26, 92, t0, 0.032, "heroName", f'font-size="{name_sz}px"')
+    role_el, _ = _typing_tspans(role_txt, 26, 118, t1 + 0.04, 0.014, "heroRole", f'font-size="{role_sz}px"')
 
     phrase_els = []
     for idx, ph in enumerate(phrases):
-        psz = fit_font_size("> " + ph + " |", 392.0, 13.0, min_size=10.0, char_factor=0.56)
+        psz = fit_font_size("> " + ph + " _", 364.0, 12.5, min_size=10.0, char_factor=0.56)
         phrase_els.append(
-            f'<text x="40" y="313" class="phrase p{idx+1}" font-size="{psz}px">&gt; {esc(ph)} <tspan class="cur">|</tspan></text>'
+            f'<text x="40" y="308" class="phrase p{idx+1}" font-size="{psz}px">&gt; {esc(ph)} <tspan class="cur">_</tspan></text>'
         )
 
-    # Exact 3 capability tiles fitting 418px width (x=26..444) before photo frame (x=464)
-    tags = [
-        ("Python & Desktop", STUDIO["cyan"], 134),
-        ("React & WebOS", STUDIO["blue"], 134),
-        ("Local-First AI", STUDIO["green"], 134),
+    # Sharp 3 HUD capability cards (rx=3, bracketed left stripe, zero capsule pills)
+    caps = [
+        ("PY", "Python Suite", HUD["cyan"], 124),
+        ("TS", "React / WebOS", HUD["blue"], 124),
+        ("AI", "Local Neural AI", HUD["emerald"], 126),
     ]
-    tag_els = []
-    tx = 26
-    for lbl, col, tw in tags:
-        tag_els.append(
-            f'<rect x="{tx}" y="346" width="{tw}" height="28" rx="5" fill="{STUDIO["bg_card"]}" stroke="{STUDIO["border_accent"]}" stroke-width="1"/>'
-            f'<rect x="{tx}" y="346" width="3" height="28" rx="1.5" fill="{col}"/>'
-            f'<text x="{tx + 12}" y="364" class="tagTxt">{esc(lbl)}</text>'
+    cap_els = []
+    cx_pos = 26
+    for code, lbl, col, cw in caps:
+        cap_els.append(
+            f'<rect x="{cx_pos}" y="344" width="{cw}" height="30" rx="3" fill="{HUD["card"]}" stroke="{HUD["border_hi"]}" stroke-width="1"/>'
+            f'<rect x="{cx_pos}" y="344" width="24" height="30" rx="2" fill="{HUD["bg_0"]}"/>'
+            f'<line x1="{cx_pos+24}" y1="344" x2="{cx_pos+24}" y2="374" stroke="{HUD["border"]}" stroke-width="1"/>'
+            f'<text x="{cx_pos+12}" y="363" text-anchor="middle" class="capCode" fill="{col}">{code}</text>'
+            f'<text x="{cx_pos+32}" y="363" class="capLbl">{esc(lbl)}</text>'
         )
-        tx += tw + 8
+        cx_pos += cw + 8
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(name_txt)} Developer Portfolio">
-<title>{esc(name_txt)} — MantOS Developer Portfolio</title>
+    # Signature RAM Iron-Man Style Orbital Radar Rings + Nodes around HD Portrait (center at 584, 212)
+    ocx, ocy = 584, 212
+    orbit_nodes = [
+        (-112, -96, "PY", HUD["cyan"]),
+        (114, -92, "JS", HUD["amber"]),
+        (134, 6, "WIN", HUD["blue"]),
+        (106, 108, "GIT", HUD["purple"]),
+        (-110, 102, "LX", HUD["emerald"]),
+        (-132, 4, "SQL", HUD["cyan"]),
+    ]
+    node_els = []
+    for dx, dy, label, ncol in orbit_nodes:
+        nx, ny = ocx + dx, ocy + dy
+        # Subtle dashed connector from outer orbit ring to node
+        node_els.append(
+            f'<line x1="{ocx}" y1="{ocy}" x2="{nx}" y2="{ny}" stroke="{HUD["cyan_dim"]}" stroke-width="0.7" stroke-dasharray="2 4" opacity="0.55"/>'
+            f'<rect x="{nx-16}" y="{ny-11}" width="32" height="22" rx="3" fill="{HUD["bg_0"]}" stroke="{ncol}" stroke-width="1.1"/>'
+            f'<text x="{nx}" y="{ny+4}" text-anchor="middle" class="nodeTxt" fill="{ncol}">{label}</text>'
+        )
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(name_txt)} MantOS HUD Portfolio">
+<title>{esc(name_txt)} — MantOS Core Portfolio</title>
 <defs>
-  <linearGradient id="studioBg" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="{STUDIO['bg_app']}"/>
-    <stop offset="100%" stop-color="{STUDIO['bg_surface']}"/>
+  <linearGradient id="hudBg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="{HUD['bg_0']}"/>
+    <stop offset="100%" stop-color="{HUD['bg_1']}"/>
   </linearGradient>
-  <clipPath id="photoFrame">
-    <rect x="464" y="60" width="270" height="320" rx="8"/>
+  <pattern id="techGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M24 0 H0 V24" fill="none" stroke="{HUD['border']}" stroke-width="0.45" stroke-opacity="0.45"/>
+  </pattern>
+  <radialGradient id="coreBack" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="{HUD['cyan']}" stop-opacity="0.16"/>
+    <stop offset="70%" stop-color="{HUD['blue']}" stop-opacity="0.06"/>
+    <stop offset="100%" stop-color="{HUD['bg_0']}" stop-opacity="0"/>
+  </radialGradient>
+  <clipPath id="hdClip">
+    <circle cx="{ocx}" cy="{ocy}" r="118"/>
   </clipPath>
 </defs>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .hdrTitle {{ font-size: 13px; font-weight: 700; fill: {STUDIO['text_main']}; letter-spacing: 0.3px; }}
-  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {STUDIO['cyan']}; letter-spacing: 0.6px; }}
-  .ch {{ fill-opacity: 0; animation: typeChar 0.05s linear forwards; }}
-  .heroName {{ font-weight: 800; fill: {STUDIO['text_main']}; letter-spacing: -0.4px; }}
-  .heroRole {{ font-weight: 600; fill: {STUDIO['cyan']}; }}
-  .mottoTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; fill: {STUDIO['text_sub']}; }}
-  .quoteTxt {{ font-size: 13.5px; font-weight: 600; fill: {STUDIO['text_main']}; }}
-  .phrase {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {STUDIO['cyan']}; opacity: 0; }}
-  .p1 {{ animation: cyclePhrase 12s linear infinite 1.8s; }}
-  .p2 {{ animation: cyclePhrase 12s linear infinite 5.8s; }}
-  .p3 {{ animation: cyclePhrase 12s linear infinite 9.8s; }}
-  .cur {{ fill: {STUDIO['cyan']}; animation: blink 0.85s steps(2, start) infinite; }}
-  .tagTxt {{ font-size: 11px; font-weight: 600; fill: {STUDIO['text_sub']}; }}
-  .photoCap {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: {STUDIO['text_muted']}; }}
+  .hdrTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
+  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; letter-spacing: 0.7px; }}
+  .ch {{ fill-opacity: 0; animation: typeChar 0.045s linear forwards; }}
+  .heroName {{ font-weight: 800; fill: {HUD['text']}; letter-spacing: -0.5px; }}
+  .heroRole {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {HUD['cyan']}; }}
+  .mottoTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: {HUD['sub']}; }}
+  .quoteTxt {{ font-size: 13px; font-weight: 600; fill: {HUD['text']}; }}
+  .phrase {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {HUD['cyan']}; opacity: 0; }}
+  .p1 {{ animation: cyclePhrase 12s linear infinite 1.5s; }}
+  .p2 {{ animation: cyclePhrase 12s linear infinite 5.5s; }}
+  .p3 {{ animation: cyclePhrase 12s linear infinite 9.5s; }}
+  .cur {{ fill: {HUD['amber']}; animation: blink 0.8s steps(2, start) infinite; }}
+  .capCode {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 800; }}
+  .capLbl {{ font-size: 11px; font-weight: 600; fill: {HUD['sub']}; }}
+  .nodeTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 800; }}
+  .hudCap {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['muted']}; letter-spacing: 0.6px; }}
+  .ringCW {{ transform-origin: {ocx}px {ocy}px; animation: spinCW 38s linear infinite; }}
+  .ringCCW {{ transform-origin: {ocx}px {ocy}px; animation: spinCCW 28s linear infinite; }}
+  @keyframes spinCW {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
+  @keyframes spinCCW {{ from {{ transform: rotate(360deg); }} to {{ transform: rotate(0deg); }} }}
   @keyframes typeChar {{ from {{ fill-opacity: 0; }} to {{ fill-opacity: 1; }} }}
-  @keyframes cyclePhrase {{
-    0%, 2% {{ opacity: 0; }}
-    5%, 29% {{ opacity: 1; }}
-    33%, 100% {{ opacity: 0; }}
-  }}
+  @keyframes cyclePhrase {{ 0%, 2% {{ opacity: 0; }} 5%, 29% {{ opacity: 1; }} 33%, 100% {{ opacity: 0; }} }}
   @keyframes blink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
 </style>
-  <rect width="{W}" height="{H}" rx="8" fill="url(#studioBg)"/>
-  <rect x="0.6" y="0.6" width="{W-1.2}" height="{H-1.2}" rx="7.6" fill="none" stroke="{STUDIO['border']}" stroke-width="1.2"/>
-  {hdr}
+{frame}
 
   {name_el}
   {role_el}
 
-  <!-- Line break after "," cleanly respected -->
-  <text x="26" y="154" class="mottoTxt">{esc(sub1)}</text>
-  <text x="26" y="173" class="mottoTxt">{esc(sub2)}</text>
+  <!-- Clean comma line break -->
+  <text x="26" y="150" class="mottoTxt">{esc(sub1)}</text>
+  <text x="26" y="168" class="mottoTxt">{esc(sub2)}</text>
 
-  <!-- Crisp Studio Quote Card (rx=6, no glow, no pill) -->
-  <rect x="26" y="192" width="418" height="72" rx="6" fill="{STUDIO['bg_card']}" stroke="{STUDIO['border']}" stroke-width="1"/>
-  <rect x="26" y="192" width="4" height="72" rx="2" fill="{STUDIO['blue']}"/>
-  <text x="42" y="220" class="quoteTxt">{esc(q1)}</text>
-  <text x="42" y="244" class="quoteTxt">{esc(q2)}</text>
+  <!-- Tactical Quote Module -->
+  <rect x="26" y="186" width="388" height="72" rx="3" fill="{HUD['card']}" stroke="{HUD['border']}" stroke-width="1"/>
+  <rect x="26" y="186" width="3.5" height="72" fill="{HUD['cyan']}"/>
+  <text x="42" y="214" class="quoteTxt">{esc(q1)}</text>
+  <text x="42" y="238" class="quoteTxt">{esc(q2)}</text>
 
-  <!-- Terminal Rotating Focus Bar -->
-  <rect x="26" y="282" width="418" height="44" rx="6" fill="{STUDIO['bg_input']}" stroke="{STUDIO['border_accent']}" stroke-width="1"/>
+  <!-- MantraCLI Bar -->
+  <rect x="26" y="276" width="388" height="44" rx="3" fill="{HUD['bg_0']}" stroke="{HUD['border_hi']}" stroke-width="1"/>
   {"".join(phrase_els)}
 
-  <!-- Sharp Capability Tags -->
-  {"".join(tag_els)}
+  {"".join(cap_els)}
 
-  <!-- Crisp HD Real Photo Frame on RIGHT (No dot filter!) -->
-  <rect x="464" y="60" width="270" height="320" rx="8" fill="{STUDIO['bg_card']}" stroke="{STUDIO['border_accent']}" stroke-width="1.1"/>
-  <rect x="464" y="60" width="270" height="3.5" rx="1.8" fill="{STUDIO['cyan']}"/>
-  <image href="{hd_b64}" x="466" y="68" width="266" height="275" clip-path="url(#photoFrame)" preserveAspectRatio="xMidYMin slice"/>
-  <line x1="464" y1="346" x2="734" y2="346" stroke="{STUDIO['border']}" stroke-width="1"/>
-  <text x="599" y="367" text-anchor="middle" class="photoCap">@{esc(cfg['username'])}  ·  Surat, India</text>
+  <!-- RAM / Jarvis Signature Orbital Reticle + Crisp HD Cutout Photo -->
+  <circle cx="{ocx}" cy="{ocy}" r="144" fill="url(#coreBack)"/>
+  <circle class="ringCW" cx="{ocx}" cy="{ocy}" r="140" fill="none" stroke="{HUD['cyan_dim']}" stroke-width="1.2" stroke-dasharray="10 6 3 6"/>
+  <circle class="ringCCW" cx="{ocx}" cy="{ocy}" r="126" fill="none" stroke="{HUD['cyan']}" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="4 5"/>
+  {"".join(node_els)}
+  <circle cx="{ocx}" cy="{ocy}" r="118" fill="{HUD['surface']}" stroke="{HUD['cyan']}" stroke-width="1.4"/>
+  <image href="{hd_b64}" x="{ocx-116}" y="{ocy-116}" width="232" height="240" clip-path="url(#hdClip)" preserveAspectRatio="xMidYMin slice"/>
+  <rect x="{ocx-106}" y="352" width="212" height="22" rx="3" fill="{HUD['bg_0']}" stroke="{HUD['border_hi']}" stroke-width="1"/>
+  <text x="{ocx}" y="367" text-anchor="middle" class="hudCap">@{esc(cfg['username'].upper())} · SURAT, IN</text>
 </svg>
 """
 
 
 def build_projects_svg(cfg: dict, data: dict, logo_b64: str) -> str:
-    """Featured MantOS & Open-Source Software in crisp 2x2 sharp studio cards."""
-    W, H = 760, 386
-    hdr = _studio_header(W, "Featured Software & Repositories", f"{data['public_repos']} PUBLIC REPOS", logo_b64)
+    W, H = 760, 390
+    frame = _hud_frame(W, H, "DEPLOYED MODULES // FEATURED BUILDS", f"{data['public_repos']} REPOS", logo_b64)
 
     lang_colors = {
-        "Python": STUDIO["cyan"],
-        "JavaScript": STUDIO["amber"],
-        "TypeScript": STUDIO["blue"],
+        "Python": HUD["cyan"],
+        "JavaScript": HUD["amber"],
+        "TypeScript": HUD["blue"],
         "HTML": "#F472B6",
-        "CSS": STUDIO["purple"],
+        "CSS": HUD["purple"],
     }
 
     cards = []
@@ -472,78 +515,86 @@ def build_projects_svg(cfg: dict, data: dict, logo_b64: str) -> str:
     for idx, repo in enumerate(data["top_repos"][:4]):
         rx, ry = positions[idx]
         rname = repo["name"]
-        rname_sz = fit_font_size(rname, 220.0, 16.5, min_size=13.0, char_factor=0.58)
+        rname_sz = fit_font_size(rname, 195.0, 16.0, min_size=12.5, char_factor=0.58)
         desc_lines = wrap_text(repo.get("description") or f"{rname} project", max_chars=44, max_lines=2)
         lang = repo.get("language") or "Code"
-        lcol = lang_colors.get(lang, STUDIO["cyan"])
+        lcol = lang_colors.get(lang, HUD["cyan"])
         stars = repo.get("stargazers_count", 0)
         forks = repo.get("forks_count", 0)
         updated = str(repo.get("pushed_at", ""))[:10]
 
         desc_svg = "".join(
-            f'<text x="{rx+18}" y="{ry+62+li*18}" class="repoDesc">{esc(ln)}</text>'
+            f'<text x="{rx+18}" y="{ry+66+li*18}" class="repoDesc">{esc(ln)}</text>'
             for li, ln in enumerate(desc_lines)
         )
         cards.append(f"""
   <g>
-    <rect x="{rx}" y="{ry}" width="346" height="142" rx="6" fill="{STUDIO['bg_card']}" stroke="{STUDIO['border']}" stroke-width="1"/>
-    <rect x="{rx}" y="{ry}" width="346" height="3" rx="1.5" fill="{lcol}"/>
-    <text x="{rx+18}" y="{ry+32}" class="repoTitle" font-size="{rname_sz}px">{esc(rname)}</text>
-    <rect x="{rx+278}" y="{ry+16}" width="52" height="20" rx="4" fill="{STUDIO['bg_input']}" stroke="{STUDIO['border']}" stroke-width="0.9"/>
-    <text x="{rx+304}" y="{ry+30}" text-anchor="middle" class="langBadge">{esc(lang[:8])}</text>
+    <rect x="{rx}" y="{ry}" width="346" height="142" rx="3" fill="{HUD['card']}" stroke="{HUD['border']}" stroke-width="1"/>
+    <path d="M{rx} {ry+10} V{ry} H{rx+10}" fill="none" stroke="{lcol}" stroke-width="1.8"/>
+    <rect x="{rx+16}" y="{ry+14}" width="48" height="18" rx="2" fill="{HUD['bg_0']}" stroke="{HUD['border_hi']}" stroke-width="0.8"/>
+    <text x="{rx+40}" y="{ry+26.5}" text-anchor="middle" class="modTag">MOD-0{idx+1}</text>
+    <text x="{rx+72}" y="{ry+29}" class="repoTitle" font-size="{rname_sz}px">{esc(rname)}</text>
+    <rect x="{rx+278}" y="{ry+14}" width="52" height="18" rx="2" fill="{HUD['bg_0']}" stroke="{lcol}" stroke-opacity="0.6" stroke-width="0.8"/>
+    <text x="{rx+304}" y="{ry+26.5}" text-anchor="middle" class="langBadge" fill="{lcol}">{esc(lang[:8])}</text>
     {desc_svg}
-    <line x1="{rx+18}" y1="{ry+104}" x2="{rx+328}" y2="{ry+104}" stroke="{STUDIO['border']}" stroke-width="1"/>
-    <path d="M{rx+22} {ry+117} L{rx+24} {ry+121} L{rx+28} {ry+122} L{rx+25} {ry+124.5} L{rx+26} {ry+128.5} L{rx+22} {ry+126.5} L{rx+18} {ry+128.5} L{rx+19} {ry+124.5} L{rx+16} {ry+122} L{rx+20} {ry+121} Z" fill="{STUDIO['amber']}"/>
-    <text x="{rx+34}" y="{ry+127}" class="repoMeta">{stars}</text>
-    <text x="{rx+66}" y="{ry+127}" class="repoMeta">Forks: {forks}</text>
-    <text x="{rx+328}" y="{ry+127}" text-anchor="end" class="repoDate">Updated {esc(updated)}</text>
+    <line x1="{rx+16}" y1="{ry+106}" x2="{rx+330}" y2="{ry+106}" stroke="{HUD['border']}" stroke-width="1"/>
+    <path d="M{rx+22} {ry+119} L{rx+24} {ry+123} L{rx+28} {ry+124} L{rx+25} {ry+126.5} L{rx+26} {ry+130.5} L{rx+22} {ry+128.5} L{rx+18} {ry+130.5} L{rx+19} {ry+126.5} L{rx+16} {ry+124} L{rx+20} {ry+123} Z" fill="{HUD['amber']}"/>
+    <text x="{rx+34}" y="{ry+129}" class="repoMeta">{stars}</text>
+    <text x="{rx+64}" y="{ry+129}" class="repoMeta">FORKS: {forks}</text>
+    <text x="{rx+330}" y="{ry+129}" text-anchor="end" class="repoDate">{esc(updated)}</text>
   </g>""")
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Featured Software Repositories">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Deployed Software Modules">
 <title>{esc(cfg['name'])} — Featured Software</title>
+<defs>
+  <linearGradient id="hudBg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="{HUD['bg_0']}"/>
+    <stop offset="100%" stop-color="{HUD['bg_1']}"/>
+  </linearGradient>
+  <pattern id="techGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M24 0 H0 V24" fill="none" stroke="{HUD['border']}" stroke-width="0.45" stroke-opacity="0.45"/>
+  </pattern>
+</defs>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .hdrTitle {{ font-size: 13px; font-weight: 700; fill: {STUDIO['text_main']}; }}
-  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {STUDIO['cyan']}; }}
-  .repoTitle {{ font-weight: 700; fill: {STUDIO['text_main']}; }}
-  .langBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: {STUDIO['cyan']}; }}
-  .repoDesc {{ font-size: 12.2px; fill: {STUDIO['text_sub']}; }}
-  .repoMeta {{ font-size: 11.5px; font-weight: 600; fill: {STUDIO['text_muted']}; }}
-  .repoDate {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {STUDIO['text_dim']}; }}
+  .hdrTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
+  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; }}
+  .modTag {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: {HUD['muted']}; }}
+  .repoTitle {{ font-weight: 700; fill: {HUD['text']}; }}
+  .langBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; }}
+  .repoDesc {{ font-size: 12px; fill: {HUD['sub']}; }}
+  .repoMeta {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 600; fill: {HUD['muted']}; }}
+  .repoDate {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {HUD['dim']}; }}
 </style>
-  <rect width="{W}" height="{H}" rx="8" fill="{STUDIO['bg_app']}"/>
-  <rect x="0.6" y="0.6" width="{W-1.2}" height="{H-1.2}" rx="7.6" fill="none" stroke="{STUDIO['border']}" stroke-width="1.2"/>
-  {hdr}
-  {"".join(cards)}
+{frame}
+{"".join(cards)}
 </svg>
 """
 
 
 def build_stats_svg(cfg: dict, data: dict, logo_b64: str) -> str:
-    """Clean Telemetry & Active Engineering Stack panel (Zero glow, zero pills)."""
-    W, H = 760, 356
-    hdr = _studio_header(W, "Engineering Telemetry & Active Stack", "DAILY SYNC", logo_b64)
+    W, H = 760, 360
+    frame = _hud_frame(W, H, "TELEMETRY // ACTIVITY & CODE MATRIX", "LIVE API SYNC", logo_b64)
 
     contrib_30 = sum(v for _, v in data["daily_contrib"])
     kpis = [
-        ("PUBLIC REPOS", data["public_repos"], STUDIO["cyan"]),
-        ("1Y CONTRIBUTIONS", data["yearly_contrib"], STUDIO["green"]),
-        ("30D ACTIVITY", contrib_30, STUDIO["blue"]),
-        ("FOLLOWERS", data["followers"], STUDIO["purple"]),
+        ("PUBLIC REPOS", data["public_repos"], HUD["cyan"]),
+        ("1Y CONTRIBUTIONS", data["yearly_contrib"], HUD["emerald"]),
+        ("30D EVENTS", contrib_30, HUD["blue"]),
+        ("FOLLOWERS", data["followers"], HUD["purple"]),
     ]
     kpi_els = []
     for i, (lbl, val, col) in enumerate(kpis):
         kx = 24 + i * 181
         kpi_els.append(f"""
   <g>
-    <rect x="{kx}" y="58" width="169" height="68" rx="6" fill="{STUDIO['bg_card']}" stroke="{STUDIO['border']}" stroke-width="1"/>
-    <rect x="{kx}" y="58" width="169" height="3" rx="1.5" fill="{col}"/>
-    <text x="{kx+14}" y="82" class="kpiLbl">{lbl}</text>
-    <text x="{kx+14}" y="112" class="kpiVal">{val}</text>
+    <rect x="{kx}" y="58" width="169" height="66" rx="3" fill="{HUD['card']}" stroke="{HUD['border']}" stroke-width="1"/>
+    <rect x="{kx}" y="58" width="3.5" height="66" fill="{col}"/>
+    <text x="{kx+16}" y="80" class="kpiLbl">{lbl}</text>
+    <text x="{kx+16}" y="110" class="kpiVal">{val}</text>
   </g>""")
 
-    # Left Chart: 30-Day Contributions Line Chart
-    cx, cy, cw, ch = 24, 142, 396, 192
+    cx, cy, cw, ch = 24, 140, 396, 198
     pad_l, pad_r, pad_t, pad_b = 40, 18, 44, 28
     pw, ph = cw - pad_l - pad_r, ch - pad_t - pad_b
     series = data["daily_contrib"]
@@ -559,91 +610,100 @@ def build_stats_svg(cfg: dict, data: dict, logo_b64: str) -> str:
     for frac in ((0.0, 1.0) if vmax < 2 else (0.0, 0.5, 1.0)):
         gy = round(cy + pad_t + ph * (1.0 - frac), 1)
         gval = int(round(vmax * frac))
-        grid_els.append(f'<line x1="{cx+pad_l}" y1="{gy}" x2="{cx+cw-pad_r}" y2="{gy}" stroke="{STUDIO["border"]}" stroke-dasharray="3 4"/>')
+        grid_els.append(f'<line x1="{cx+pad_l}" y1="{gy}" x2="{cx+cw-pad_r}" y2="{gy}" stroke="{HUD["border"]}" stroke-dasharray="2 4"/>')
         grid_els.append(f'<text x="{cx+pad_l-7}" y="{gy+4}" text-anchor="end" class="axisTxt">{gval}</text>')
 
-    # Right Panel: Active Languages Breakdown (Top 15 recently pushed repos)
-    rx, ry, rw, rh = 436, 142, 300, 192
+    # Segmented HUD meter blocks (12 crisp cells per language — unique tactical aesthetic!)
+    rx, ry, rw, rh = 436, 140, 300, 198
     langs = data["recent_langs"][:4]
     total_r = max(1, data["recent_total"])
-    bar_colors = [STUDIO["cyan"], STUDIO["blue"], STUDIO["green"], STUDIO["amber"]]
+    bar_colors = [HUD["cyan"], HUD["blue"], HUD["emerald"], HUD["amber"]]
     lang_bars = []
     for idx, (lg, cnt) in enumerate(langs):
-        by = ry + 54 + idx * 32
+        by = ry + 54 + idx * 34
         pct = round((cnt / total_r) * 100)
-        bw = max(8, round((cnt / total_r) * 264))
+        filled_cells = max(1, round((cnt / total_r) * 16))
         col = bar_colors[idx % len(bar_colors)]
+        segs = []
+        for s in range(16):
+            sx = rx + 18 + s * 16.5
+            fill_c = col if s < filled_cells else HUD["bg_0"]
+            stroke_c = col if s < filled_cells else HUD["border"]
+            segs.append(f'<rect x="{sx:.1f}" y="{by+6}" width="13" height="7" rx="1" fill="{fill_c}" stroke="{stroke_c}" stroke-width="0.6"/>')
         lang_bars.append(
             f'<text x="{rx+18}" y="{by}" class="langName">{esc(lg)}</text>'
-            f'<text x="{rx+rw-18}" y="{by}" text-anchor="end" class="langPct">{cnt} repos ({pct}%)</text>'
-            f'<rect x="{rx+18}" y="{by+6}" width="264" height="7" rx="3" fill="{STUDIO["bg_input"]}"/>'
-            f'<rect x="{rx+18}" y="{by+6}" width="{bw}" height="7" rx="3" fill="{col}"/>'
+            f'<text x="{rx+rw-18}" y="{by}" text-anchor="end" class="langPct">{cnt} ({pct}%)</text>'
+            f'{"".join(segs)}'
         )
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="GitHub Telemetry and Active Stack">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Telemetry and Skills Matrix">
 <title>{esc(cfg['name'])} — Engineering Telemetry</title>
 <defs>
+  <linearGradient id="hudBg" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="{HUD['bg_0']}"/>
+    <stop offset="100%" stop-color="{HUD['bg_1']}"/>
+  </linearGradient>
+  <pattern id="techGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path d="M24 0 H0 V24" fill="none" stroke="{HUD['border']}" stroke-width="0.45" stroke-opacity="0.45"/>
+  </pattern>
   <linearGradient id="areaFill" x1="0%" y1="0%" x2="0%" y2="100%">
-    <stop offset="0%" stop-color="{STUDIO['cyan']}" stop-opacity="0.32"/>
-    <stop offset="100%" stop-color="{STUDIO['cyan']}" stop-opacity="0"/>
+    <stop offset="0%" stop-color="{HUD['cyan']}" stop-opacity="0.32"/>
+    <stop offset="100%" stop-color="{HUD['cyan']}" stop-opacity="0"/>
   </linearGradient>
 </defs>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .hdrTitle {{ font-size: 13px; font-weight: 700; fill: {STUDIO['text_main']}; }}
-  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {STUDIO['cyan']}; }}
-  .kpiLbl {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: {STUDIO['text_muted']}; letter-spacing: 0.6px; }}
-  .kpiVal {{ font-size: 25px; font-weight: 800; fill: {STUDIO['text_main']}; }}
-  .panelTitle {{ font-size: 13.5px; font-weight: 700; fill: {STUDIO['text_main']}; }}
-  .panelSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: {STUDIO['cyan']}; }}
-  .axisTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; fill: {STUDIO['text_dim']}; }}
-  .langName {{ font-size: 12px; font-weight: 600; fill: {STUDIO['text_sub']}; }}
-  .langPct {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {STUDIO['text_muted']}; }}
+  .hdrTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {HUD['text']}; letter-spacing: 0.5px; }}
+  .hdrBadge {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: {HUD['cyan']}; }}
+  .kpiLbl {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; font-weight: 700; fill: {HUD['muted']}; letter-spacing: 0.6px; }}
+  .kpiVal {{ font-size: 25px; font-weight: 800; fill: {HUD['text']}; }}
+  .panelTitle {{ font-size: 13.5px; font-weight: 700; fill: {HUD['text']}; }}
+  .panelSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: {HUD['cyan']}; }}
+  .axisTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; fill: {HUD['dim']}; }}
+  .langName {{ font-size: 12px; font-weight: 600; fill: {HUD['sub']}; }}
+  .langPct {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {HUD['muted']}; }}
   .drawLine {{ stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 1.8s ease-out 0.2s forwards; }}
   @keyframes draw {{ to {{ stroke-dashoffset: 0; }} }}
 </style>
-  <rect width="{W}" height="{H}" rx="8" fill="{STUDIO['bg_app']}"/>
-  <rect x="0.6" y="0.6" width="{W-1.2}" height="{H-1.2}" rx="7.6" fill="none" stroke="{STUDIO['border']}" stroke-width="1.2"/>
-  {hdr}
-  {"".join(kpi_els)}
+{frame}
+{"".join(kpi_els)}
 
-  <rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="6" fill="{STUDIO['bg_card']}" stroke="{STUDIO['border']}"/>
-  <text x="{cx+16}" y="{cy+25}" class="panelTitle">30-Day Contributions</text>
-  <text x="{cx+cw-16}" y="{cy+25}" text-anchor="end" class="panelSub">{contrib_30} total</text>
+  <rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="3" fill="{HUD['card']}" stroke="{HUD['border']}"/>
+  <text x="{cx+16}" y="{cy+25}" class="panelTitle">30-Day Activity Pulse</text>
+  <text x="{cx+cw-16}" y="{cy+25}" text-anchor="end" class="panelSub">{contrib_30} events</text>
   {"".join(grid_els)}
   <path d="{area_d}" fill="url(#areaFill)"/>
-  <path class="drawLine" d="{path_d}" fill="none" stroke="{STUDIO['cyan']}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="{pts[-1][0]}" cy="{pts[-1][1]}" r="3.8" fill="{STUDIO['cyan']}"/>
+  <path class="drawLine" d="{path_d}" fill="none" stroke="{HUD['cyan']}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="{pts[-1][0]-3.5}" y="{pts[-1][1]-3.5}" width="7" height="7" rx="1" fill="{HUD['cyan']}"/>
   <text x="{cx+pad_l}" y="{cy+ch-9}" class="axisTxt">{esc(series[0][0][5:] if series else '')}</text>
   <text x="{cx+pad_l+pw/2}" y="{cy+ch-9}" text-anchor="middle" class="axisTxt">{esc(series[len(series)//2][0][5:] if series else '')}</text>
   <text x="{cx+cw-pad_r}" y="{cy+ch-9}" text-anchor="end" class="axisTxt">{esc(series[-1][0][5:] if series else '')}</text>
 
-  <rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" rx="6" fill="{STUDIO['bg_card']}" stroke="{STUDIO['border']}"/>
-  <text x="{rx+18}" y="{ry+25}" class="panelTitle">Repos by Language ({total_r})</text>
+  <rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" rx="3" fill="{HUD['card']}" stroke="{HUD['border']}"/>
+  <text x="{rx+18}" y="{ry+25}" class="panelTitle">Code Matrix ({total_r} Repos)</text>
   {"".join(lang_bars)}
 </svg>
 """
 
 
 def build_footer_svg(cfg: dict, logo_b64: str) -> str:
-    """Crisp non-blurred Studio Footer Bar matching RAM / MantOS_Voice_Studio."""
-    W, H = 760, 58
-    logo_el = f'<image href="{logo_b64}" x="18" y="18" width="22" height="22"/>' if logo_b64 else ""
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Footer">
-<title>{esc(cfg['name'])} — MantOS Portfolio Footer</title>
+    W, H = 760, 56
+    logo_el = f'<image href="{logo_b64}" x="18" y="17" width="22" height="22"/>' if logo_b64 else ""
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="MantOS Footer">
+<title>{esc(cfg['name'])} — MantOS Portfolio</title>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-  .ftLeft {{ font-size: 13px; font-weight: 700; fill: {STUDIO['text_main']}; }}
-  .ftMid {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; fill: {STUDIO['cyan']}; }}
-  .ftRight {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {STUDIO['text_muted']}; }}
+  .ftName {{ font-size: 13px; font-weight: 800; fill: {HUD['text']}; letter-spacing: 0.3px; }}
+  .ftMid {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {HUD['cyan']}; }}
+  .ftRight {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {HUD['muted']}; }}
 </style>
-  <rect width="{W}" height="{H}" rx="8" fill="{STUDIO['bg_surface']}"/>
-  <rect x="0.6" y="0.6" width="{W-1.2}" height="{H-1.2}" rx="7.6" fill="none" stroke="{STUDIO['border']}" stroke-width="1.2"/>
-  <rect x="0" y="12" width="3.5" height="34" rx="1.5" fill="{STUDIO['blue']}"/>
+  <rect width="{W}" height="{H}" rx="4" fill="{HUD['surface']}"/>
+  <rect x="0.6" y="0.6" width="{W-1.2}" height="{H-1.2}" rx="3.6" fill="none" stroke="{HUD['border']}" stroke-width="1"/>
+  <path d="M1 12 V1 H12 M{W-12} 1 H{W-1} V12 M1 {H-12} V{H-1} H12 M{W-12} {H-1} H{W-1} V{H-12}" fill="none" stroke="{HUD['cyan']}" stroke-width="1.4"/>
   {logo_el}
-  <text x="50" y="34" class="ftLeft">{esc(cfg['name'])}</text>
-  <text x="166" y="34" class="ftMid">mantos.in  ·  @{esc(cfg['username'])}</text>
-  <text x="{W-20}" y="34" text-anchor="end" class="ftRight">Surat, India  ·  Auto-updated daily</text>
+  <text x="48" y="33" class="ftName">{esc(cfg['name'].upper())}</text>
+  <text x="174" y="33" class="ftMid">//  MANTOS.IN  ·  @{esc(cfg['username'].upper())}</text>
+  <text x="{W-20}" y="33" text-anchor="end" class="ftRight">SURAT, IN  ·  DAILY SYNC</text>
 </svg>
 """
 
@@ -651,18 +711,18 @@ def build_footer_svg(cfg: dict, logo_b64: str) -> str:
 def write_readme(cfg: dict):
     links = cfg["links"]
     badges = [
-        f'<a href="{esc(links["mantos"])}"><img src="https://img.shields.io/badge/MantOS-mantos.in-2563EB?style=flat-square&labelColor=0F172A&logo=windows&logoColor=38BDF8" alt="MantOS"/></a>',
-        f'<a href="{esc(links["linkedin"])}"><img src="https://img.shields.io/badge/LinkedIn-mantrariziya-2563EB?style=flat-square&labelColor=0F172A&logo=linkedin&logoColor=38BDF8" alt="LinkedIn"/></a>',
-        f'<a href="{esc(links["instagram"])}"><img src="https://img.shields.io/badge/Instagram-%40rmantra.pvt-2563EB?style=flat-square&labelColor=0F172A&logo=instagram&logoColor=38BDF8" alt="Instagram"/></a>',
-        f'<a href="{esc(links["email"])}"><img src="https://img.shields.io/badge/Email-riziyamantra%40gmail.com-2563EB?style=flat-square&labelColor=0F172A&logo=gmail&logoColor=38BDF8" alt="Email"/></a>',
-        f'<a href="{esc(links["github"])}"><img src="https://img.shields.io/badge/GitHub-%40{esc(cfg["username"])}-2563EB?style=flat-square&labelColor=0F172A&logo=github&logoColor=38BDF8" alt="GitHub"/></a>',
+        f'<a href="{esc(links["mantos"])}"><img src="https://img.shields.io/badge/MantOS-mantos.in-0E4B68?style=flat-square&labelColor=040812&logo=windows&logoColor=22D3EE" alt="MantOS"/></a>',
+        f'<a href="{esc(links["linkedin"])}"><img src="https://img.shields.io/badge/LinkedIn-mantrariziya-0E4B68?style=flat-square&labelColor=040812&logo=linkedin&logoColor=22D3EE" alt="LinkedIn"/></a>',
+        f'<a href="{esc(links["instagram"])}"><img src="https://img.shields.io/badge/Instagram-%40rmantra.pvt-0E4B68?style=flat-square&labelColor=040812&logo=instagram&logoColor=22D3EE" alt="Instagram"/></a>',
+        f'<a href="{esc(links["email"])}"><img src="https://img.shields.io/badge/Email-riziyamantra%40gmail.com-0E4B68?style=flat-square&labelColor=040812&logo=gmail&logoColor=22D3EE" alt="Email"/></a>',
+        f'<a href="{esc(links["github"])}"><img src="https://img.shields.io/badge/GitHub-%40{esc(cfg["username"])}-0E4B68?style=flat-square&labelColor=040812&logo=github&logoColor=22D3EE" alt="GitHub"/></a>',
     ]
     md = f"""<div align="center">
-  <img src="assets/hero.svg" width="100%" alt="{esc(cfg['name'])} MantOS Developer Portfolio" />
+  <img src="assets/hero.svg" width="100%" alt="{esc(cfg['name'])} MantOS HUD Portfolio" />
   <br/><br/>
-  <img src="assets/projects.svg" width="100%" alt="Featured Software Repositories" />
+  <img src="assets/projects.svg" width="100%" alt="Deployed Software Modules" />
   <br/><br/>
-  <img src="assets/stats.svg" width="100%" alt="Engineering Telemetry and Stack" />
+  <img src="assets/stats.svg" width="100%" alt="Engineering Telemetry and Code Matrix" />
   <br/><br/>
   <p align="center">
     {" ".join(badges)}
@@ -695,7 +755,7 @@ def validate_outputs(cfg: dict):
     for img_src in re.findall(r'src="(assets/[^"]+)"', readme_raw):
         assert os.path.isfile(os.path.join(BASE_DIR, img_src)), f"README image missing: {img_src}"
 
-    print(f"[OK] Validated all {len(svg_files)} sharp MantOS Studio SVGs (zero blur, zero dots, zero Premium IT Park)")
+    print(f"[OK] Validated all {len(svg_files)} Signature RAM HUD SVGs")
 
 
 def main():
@@ -704,12 +764,6 @@ def main():
     hd_b64 = ensure_hd_portrait()
     logo_b64 = _get_logo_b64()
     data = fetch_github_data(cfg["username"])
-
-    for legacy in ("about.svg", "section_about.svg", "section_stats.svg", "divider.svg",
-                   "portrait_rgba.webp", "portrait_face.webp", "portrait_dots.json"):
-        lp = os.path.join(ASSETS_DIR, legacy)
-        if os.path.isfile(lp):
-            os.remove(lp)
 
     outputs = {
         "hero.svg": build_hero_svg(cfg, hd_b64, logo_b64),
