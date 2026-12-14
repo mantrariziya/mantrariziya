@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+me.jpg
+_verify_*.png
+_verify_*.html
+
+.github/

@@ -1,0 +1,23 @@
+{
+  "username": "mantrariziya",
+  "name": "Mantra Riziya",
+  "role": "Full Stack Developer | System Builder | Vibe Engineer",
+  "extra": "MantOS WebOS  ·  @PremiumITPark  ·  Surat, GJ",
+  "short_role": "Full Stack & System Builder",
+  "short_extra": "MantOS WebOS · @PremiumITPark",
+  "phrases": [
+    "MantOS WebOS & Windows Utilities",
+    "React + Node.js Full-Stack Systems",
+    "Offline Neural Voice & Local AI"
+  ],
+  "tagline": "Normal mein interest nahi aata. Jo banau woh alag hona chahiye.",
+  "philosophy": "Concept → Experiment → Prototype → Custom Architecture",
+  "links": {
+    "mantos": "https://mantos.in/",
+    "website": "https://pscsrt.in/",
+    "instagram": "https://www.instagram.com/mantra_r_2008/",
+    "email": "mailto:riziyamantra@gmail.com",
+    "github": "https://github.com/mantrariziya"
+  },
+  "theme": "mantos"
+}
