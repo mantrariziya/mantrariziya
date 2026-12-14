@@ -1,25 +1,22 @@
 {
   "username": "mantrariziya",
   "name": "Mantra Riziya",
-  "role": "Tech Enthusiast | Developer | Entrepreneur",
-  "extra": "MantOS WebOS  ·  @PremiumITPark  ·  Surat, GJ",
-  "short_role": "Developer & Founder",
-  "short_extra": "MantOS WebOS · @PremiumITPark",
+  "role": "Systems Architect  ·  Desktop & Full-Stack Developer",
+  "subtitle_line1": "I believe in \",\",",
+  "subtitle_line2": "not in \".\"",
+  "quote_line1": "\"Normal mein interest nahi aata.\"",
+  "quote_line2": "\"Jo banau woh alag hona chahiye.\"",
   "phrases": [
-    "MantOS WebOS & Windows Utilities",
-    "Full-Stack Web & E-Commerce Systems",
-    "Offline Neural Voice & Local AI"
+    "MantOS Windows Utilities & PyInstaller Suites",
+    "React, Node.js & WebOS Systems Architecture",
+    "Local-First AI & Offline Neural Voice Engines"
   ],
-  "tagline": "I believe in \",\" not in \".\"",
-  "philosophy": "Normal mein interest nahi aata. Jo banau woh alag hona chahiye.",
   "links": {
     "mantos": "https://mantos.in/",
-    "website": "https://pscsrt.in/",
-    "linkedin": "https://www.linkedin.com/in/mantrariziya",
+    "linkedin": "https://www.linkedin.com/in/mantrariziya/",
     "instagram": "https://www.instagram.com/rmantra.pvt/",
-    "telegram": "https://t.me/PREMIUM_RAModes",
-    "facebook": "https://www.facebook.com/riziyamantra",
+    "github": "https://github.com/mantrariziya",
     "email": "mailto:riziyamantra@gmail.com"
   },
-  "theme": "mantos"
+  "theme": "ram_studio"
 }
