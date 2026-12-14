@@ -244,17 +244,28 @@ def ensure_portrait_assets(theme: dict) -> tuple[str, str, list]:
             y += dy_step
             row += 1
 
-        bloom = dot_layer.filter(ImageFilter.GaussianBlur(4.5))
-        bloom_arr = np.array(bloom, dtype=np.float32)
-        bloom_arr[:, :, 3] *= 0.42
-        canvas = Image.alpha_composite(canvas, Image.fromarray(bloom_arr.astype(np.uint8), "RGBA"))
-        canvas = Image.alpha_composite(canvas, dot_layer)
-        c_arr = np.array(canvas, dtype=np.float32)
-        fade_start = int(out_size * 0.84)
-        for yy in range(fade_start, out_size):
-            t = 1.0 - (yy - fade_start) / max(1, out_size - fade_start)
-            c_arr[yy, :, 3] *= (t ** 1.35)
-        Image.fromarray(c_arr.astype(np.uint8), "RGBA").save(rgba_path, "WEBP", quality=92, method=6)
+        # Crisp HD cutout RGBA WebP (sharp portrait with soft MantOS rim glow, zero dot-pixelation)
+        out_hd = 460
+        rgb_hd = img.resize((out_hd, out_hd), Image.LANCZOS)
+        a_hd = alpha_img.resize((out_hd, out_hd), Image.LANCZOS)
+        a_hd_arr = np.array(a_hd, dtype=np.float32) / 255.0
+
+        rim_hd_blur = np.array(a_hd.filter(ImageFilter.GaussianBlur(12)), dtype=np.float32) / 255.0
+        rim_hd_band = np.clip(rim_hd_blur - a_hd_arr * 0.85, 0.0, 1.0)
+        glow_hd = np.zeros((out_hd, out_hd, 4), dtype=np.uint8)
+        glow_hd[:, :, 0] = int(tint_rgb[0])
+        glow_hd[:, :, 1] = int(tint_rgb[1])
+        glow_hd[:, :, 2] = int(tint_rgb[2])
+        glow_hd[:, :, 3] = np.clip(rim_hd_band * 160.0, 0, 255).astype(np.uint8)
+
+        subj_hd = np.dstack([np.array(rgb_hd, dtype=np.float32), a_hd_arr * 255.0]).astype(np.uint8)
+        hd_canvas = Image.alpha_composite(Image.fromarray(glow_hd, "RGBA"), Image.fromarray(subj_hd, "RGBA"))
+        f_arr = np.array(hd_canvas, dtype=np.float32)
+        fade_start = int(out_hd * 0.86)
+        for yy in range(fade_start, out_hd):
+            t = 1.0 - (yy - fade_start) / max(1, out_hd - fade_start)
+            f_arr[yy, :, 3] *= (t ** 1.4)
+        Image.fromarray(f_arr.astype(np.uint8), "RGBA").save(rgba_path, "WEBP", quality=96, method=6)
 
         face_rgba = np.dstack([src_arr[:, :, :3], (a_arr * 255)]).astype(np.uint8)
         Image.fromarray(face_rgba, "RGBA").crop((92, 12, 328, 260)).resize((180, 190), Image.LANCZOS).save(
@@ -485,15 +496,24 @@ def _backdrop_layer(w: int, h: int, theme: dict, seed: int = 42) -> tuple[str, s
 
     bokeh = [
         f'<circle cx="{round(float(rng.uniform(24, w-24)), 1)}" cy="{round(float(rng.uniform(24, h-24)), 1)}" '
-        f'r="{round(float(rng.uniform(9, 28)), 1)}" fill="{theme["accent"]}" fill-opacity="{round(float(rng.uniform(0.05, 0.12)), 3)}"/>'
-        for _ in range(12)
+        f'r="{round(float(rng.uniform(9, 28)), 1)}" fill="{theme["accent"]}" fill-opacity="{round(float(rng.uniform(0.03, 0.07)), 3)}"/>'
+        for _ in range(8)
     ]
-    stars = [
-        f'<circle class="star" cx="{round(float(rng.uniform(16, w-16)), 1)}" cy="{round(float(rng.uniform(16, h-16)), 1)}" '
-        f'r="{round(float(rng.uniform(0.9, 1.9)), 2)}" fill="{theme["accent_bright"]}" '
-        f'style="animation-duration:{round(float(rng.uniform(2.6, 5.2)), 2)}s;animation-delay:{round(float(rng.uniform(0, 3)), 2)}s"/>'
-        for _ in range(22)
-    ]
+    stars = []
+    if h >= 180:
+        for _ in range(18):
+            sx = round(float(rng.uniform(16, w - 16)), 1)
+            sy = round(float(rng.uniform(16, h - 16)), 1)
+            # Keep background stars out of left text / quote column on Hero
+            if h == 430 and sx < 448 and 70 < sy < 375:
+                continue
+            sr = round(float(rng.uniform(0.7, 1.3)), 2)
+            dur = round(float(rng.uniform(2.8, 5.4)), 2)
+            del_s = round(float(rng.uniform(0, 3)), 2)
+            stars.append(
+                f'<circle class="star" cx="{sx}" cy="{sy}" r="{sr}" fill="{theme["accent_bright"]}" '
+                f'style="animation-duration:{dur}s;animation-delay:{del_s}s"/>'
+            )
 
     body = f"""
   <rect width="{w}" height="{h}" rx="18" fill="url(#bgGrad)"/>
@@ -572,7 +592,8 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
     name_sz = fit_font_size(name_txt, max_w, 40.0, min_size=22.0, char_factor=0.60)
     role_sz = fit_font_size(role_txt, max_w, 15.0, min_size=11.0, char_factor=0.54)
     extra_sz = fit_font_size(extra_txt, max_w, 13.0, min_size=10.5, char_factor=0.53)
-    tag_lines = wrap_text(f'"{tag_txt}"', max_chars=43, max_lines=2)
+    tag_lines = wrap_text(tag_txt, max_chars=43, max_lines=2)
+    phil_sz = fit_font_size(f"— {phil_txt}", 368.0, 10.2, min_size=8.5, char_factor=0.56)
 
     t0 = 0.25
     hi_el, t1 = _typing_tspans("HI, I'M", 28, 96, t0, 0.035, "hi")
@@ -624,11 +645,11 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
   .sweep {{ opacity: 0; animation: lightSweep 1.3s ease-in-out 2.9s forwards; }}
   .ch {{ fill-opacity: 0; animation: typeChar 0.06s linear forwards; }}
   .hi {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 2.8px; fill: {theme['accent']}; }}
-  .heroName {{ font-weight: 800; fill: {theme['text_main']}; filter: url(#softGlow); letter-spacing: -0.4px; }}
+  .heroName {{ font-weight: 800; fill: {theme['text_main']}; letter-spacing: -0.4px; }}
   .heroRole {{ font-weight: 600; fill: {theme['text_sub']}; }}
   .heroExtra {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {theme['accent']}; }}
   .heroTag {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-style: italic; font-weight: 600; fill: #E2E8F0; }}
-  .quoteSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {theme['text_muted']}; }}
+  .quoteSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; fill: {theme['text_muted']}; }}
   .phrase {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; fill: #67E8F9; opacity: 0; }}
   .p1 {{ animation: cyclePhrase 12s linear infinite 2.4s; }}
   .p2 {{ animation: cyclePhrase 12s linear infinite 6.4s; }}
@@ -638,13 +659,13 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
   @keyframes pulseSlow {{ 0%, 100% {{ opacity: 0.55; }} 50% {{ opacity: 1; }} }}
   @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(20px, 14px); }} }}
   @keyframes driftB {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(-20px, -14px); }} }}
-  @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.95; }} }}
+  @keyframes twinkle {{ 0%, 100% {{ opacity: 0.15; }} 50% {{ opacity: 0.45; }} }}
   @keyframes flyIn {{
     0% {{ opacity: 0; transform: translate(var(--ox), var(--oy)) scale(0.35); }}
     40% {{ opacity: 0.95; }}
     100% {{ opacity: 1; transform: translate(0px, 0px) scale(1); }}
   }}
-  @keyframes dotRest {{ from {{ opacity: 1; }} to {{ opacity: 0.35; }} }}
+  @keyframes dotRest {{ from {{ opacity: 1; }} to {{ opacity: 0; }} }}
   @keyframes fadePortrait {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
   @keyframes lightSweep {{
     0% {{ opacity: 0; transform: translateX(-160px); }}
@@ -673,7 +694,7 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
   <rect x="28" y="210" width="408" height="84" rx="12" fill="#0B1624" fill-opacity="0.90" stroke="#1E293B" stroke-width="1.1"/>
   <path d="M40 225 L34 234 H39 L37 243 L45 232 H39 Z" fill="#FBBF24"/>
   {tag_svg}
-  <text x="52" y="279" class="quoteSub">— {esc(phil_txt)}</text>
+  <text x="52" y="279" class="quoteSub" font-size="{phil_sz}px">— {esc(phil_txt)}</text>
 
   <rect x="28" y="308" width="408" height="48" rx="12" fill="#020617" fill-opacity="0.92" stroke="#06B6D4" stroke-opacity="0.38"/>
   {"".join(phrase_els)}
@@ -689,7 +710,7 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
 
     <rect x="288" width="120" height="30" rx="15" fill="#3B0764" fill-opacity="0.88" stroke="#A855F7" stroke-opacity="0.55"/>
     <circle cx="303" cy="15" r="3.5" fill="#D8B4FE"/>
-    <text x="313" y="19" class="chipLabel" fill="#D8B4FE">Vibe Engineer</text>
+    <text x="313" y="19" class="chipLabel" fill="#D8B4FE">Entrepreneur</text>
   </g>
 
   <circle cx="593" cy="211" r="154" fill="url(#portraitHalo)"/>
@@ -1016,7 +1037,7 @@ def build_section_svg(title: str, subtitle: str, theme: dict, seed: int) -> str:
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
   .star {{ animation: twinkle 4s ease-in-out infinite; }}
-  .secT {{ font-size: 18px; font-weight: 800; fill: {theme['text_main']}; letter-spacing: 0.6px; filter: url(#softGlow); }}
+  .secT {{ font-size: 18px; font-weight: 800; fill: {theme['text_main']}; letter-spacing: 0.6px; }}
   .secS {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: {theme['accent']}; letter-spacing: 1px; }}
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.9; }} }}
 </style>
@@ -1063,7 +1084,7 @@ def build_footer_svg(cfg: dict, theme: dict, logo_b64: str = "") -> str:
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
   .star {{ animation: twinkle 4s ease-in-out infinite; }}
-  .ftMain {{ font-size: {ft_sz}px; font-weight: 700; fill: {theme['text_main']}; filter: url(#softGlow); }}
+  .ftMain {{ font-size: {ft_sz}px; font-weight: 700; fill: {theme['text_main']}; }}
   .ftSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {theme['text_muted']}; }}
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.9; }} }}
 </style>
@@ -1083,12 +1104,30 @@ def write_readme(cfg: dict, theme: dict):
         badges.append(
             f'<a href="{esc(links["mantos"])}"><img src="https://img.shields.io/badge/MantOS_WebOS-mantos.in-{bcol}?style=for-the-badge&labelColor=020617&logo=windows&logoColor=22D3EE" alt="MantOS"/></a>'
         )
-    badges.extend([
-        f'<a href="{esc(links["website"])}"><img src="https://img.shields.io/badge/Website-pscsrt.in-{bcol}?style=for-the-badge&labelColor=020617&logo=googlechrome&logoColor=22D3EE" alt="Website"/></a>',
-        f'<a href="{esc(links["instagram"])}"><img src="https://img.shields.io/badge/Instagram-%40mantra__r__2008-{bcol}?style=for-the-badge&labelColor=020617&logo=instagram&logoColor=22D3EE" alt="Instagram"/></a>',
-        f'<a href="{esc(links["email"])}"><img src="https://img.shields.io/badge/Email-riziyamantra%40gmail.com-{bcol}?style=for-the-badge&labelColor=020617&logo=gmail&logoColor=22D3EE" alt="Email"/></a>',
-        f'<a href="{esc(links["github"])}"><img src="https://img.shields.io/badge/GitHub-%40{esc(cfg["username"])}-{bcol}?style=for-the-badge&labelColor=020617&logo=github&logoColor=22D3EE" alt="GitHub"/></a>',
-    ])
+    if links.get("website"):
+        badges.append(
+            f'<a href="{esc(links["website"])}"><img src="https://img.shields.io/badge/Website-pscsrt.in-{bcol}?style=for-the-badge&labelColor=020617&logo=googlechrome&logoColor=22D3EE" alt="Website"/></a>'
+        )
+    if links.get("linkedin"):
+        badges.append(
+            f'<a href="{esc(links["linkedin"])}"><img src="https://img.shields.io/badge/LinkedIn-mantrariziya-{bcol}?style=for-the-badge&labelColor=020617&logo=linkedin&logoColor=22D3EE" alt="LinkedIn"/></a>'
+        )
+    if links.get("instagram"):
+        badges.append(
+            f'<a href="{esc(links["instagram"])}"><img src="https://img.shields.io/badge/Instagram-%40rmantra.pvt-{bcol}?style=for-the-badge&labelColor=020617&logo=instagram&logoColor=22D3EE" alt="Instagram"/></a>'
+        )
+    if links.get("telegram"):
+        badges.append(
+            f'<a href="{esc(links["telegram"])}"><img src="https://img.shields.io/badge/Telegram-PREMIUM__RAModes-{bcol}?style=for-the-badge&labelColor=020617&logo=telegram&logoColor=22D3EE" alt="Telegram"/></a>'
+        )
+    if links.get("facebook"):
+        badges.append(
+            f'<a href="{esc(links["facebook"])}"><img src="https://img.shields.io/badge/Facebook-riziyamantra-{bcol}?style=for-the-badge&labelColor=020617&logo=facebook&logoColor=22D3EE" alt="Facebook"/></a>'
+        )
+    if links.get("email"):
+        badges.append(
+            f'<a href="{esc(links["email"])}"><img src="https://img.shields.io/badge/Email-riziyamantra%40gmail.com-{bcol}?style=for-the-badge&labelColor=020617&logo=gmail&logoColor=22D3EE" alt="Email"/></a>'
+        )
     md = f"""<div align="center">
   <img src="assets/hero.svg" width="100%" alt="{esc(cfg['name'])} MantOS WebOS hero" />
   <br/><br/>
