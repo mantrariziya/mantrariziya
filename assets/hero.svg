@@ -66,8 +66,8 @@
   <!-- Tactical Quote Module -->
   <rect x="26" y="186" width="388" height="72" rx="3" fill="#0E1A30" stroke="#1B2E4B" stroke-width="1"/>
   <rect x="26" y="186" width="3.5" height="72" fill="#22D3EE"/>
-  <text x="42" y="214" class="quoteTxt">&quot;Normal mein interest nahi aata.&quot;</text>
-  <text x="42" y="238" class="quoteTxt">&quot;Jo banau woh alag hona chahiye.&quot;</text>
+  <text x="42" y="214" class="quoteTxt">&quot;Normal mein interest nahi aata.</text>
+  <text x="42" y="238" class="quoteTxt">Jo banau woh alag hona chahiye.&quot;</text>
 
   <!-- MantraCLI Bar -->
   <rect x="26" y="276" width="388" height="44" rx="3" fill="#040812" stroke="#284B78" stroke-width="1"/>
