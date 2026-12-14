@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Animated GitHub Profile README & SVG Generator (Pure CSS @keyframes, Zero SMIL/JS)."""
+"""Responsive MantOS WebOS Animated GitHub Profile Generator (Pure CSS @keyframes, Zero SMIL/JS)."""
 
 import base64
 from collections import deque
@@ -10,8 +10,6 @@ import math
 import os
 import re
 import subprocess
-import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -34,16 +32,15 @@ THEMES = {
         "accent": "#22D3EE",
         "accent_bright": "#ECFEFF",
         "accent_soft": "#0891B2",
-        "card_bg": "rgba(2, 6, 23, 0.84)",
-        "card_border": "rgba(30, 41, 59, 0.95)",
-        "glow_border": "rgba(6, 182, 212, 0.34)",
+        "card_bg": "rgba(2, 6, 23, 0.86)",
+        "card_border": "rgba(30, 41, 59, 0.96)",
+        "glow_border": "rgba(6, 182, 212, 0.36)",
         "win_bar": "#0F172A",
         "text_main": "#F8FAFC",
         "text_sub": "#CBD5E1",
         "text_muted": "#94A3B8",
         "tint_rgb": [62.0, 205.0, 235.0],
         "badge_hex": "0891B2",
-        # 3 color-blind-safe chart colours harmonizing with mantos.in RoleBadges (Cyan, Purple, Amber)
         "chart": ["#22D3EE", "#C084FC", "#FBBF24", "#64748B"],
     },
     "lavender": {
@@ -56,34 +53,16 @@ THEMES = {
         "accent": "#C4B5FD",
         "accent_bright": "#EDE9FE",
         "accent_soft": "#8B5CF6",
-        "card_bg": "rgba(22, 16, 46, 0.72)",
-        "card_border": "rgba(196, 181, 253, 0.24)",
+        "card_bg": "rgba(22, 16, 46, 0.78)",
+        "card_border": "rgba(196, 181, 253, 0.26)",
+        "glow_border": "rgba(196, 181, 253, 0.32)",
+        "win_bar": "#1A1236",
         "text_main": "#F5F3FF",
         "text_sub": "#DDD6FE",
         "text_muted": "#A78BFA",
         "tint_rgb": [196.0, 174.0, 255.0],
         "badge_hex": "8B5CF6",
-        # 3 color-blind-safe chart colours (Violet, Sky Cyan, Warm Amber)
         "chart": ["#A78BFA", "#38BDF8", "#FBBF24", "#64748B"],
-    },
-    "teal": {
-        "bg0": "#041014",
-        "bg1": "#082026",
-        "bg2": "#0D333B",
-        "blob1": "#0D9488",
-        "blob2": "#2DD4BF",
-        "blob3": "#0284C7",
-        "accent": "#5EEAD4",
-        "accent_bright": "#CCFBF1",
-        "accent_soft": "#14B8A6",
-        "card_bg": "rgba(10, 32, 38, 0.72)",
-        "card_border": "rgba(94, 234, 212, 0.24)",
-        "text_main": "#F0FDFA",
-        "text_sub": "#CCFBF1",
-        "text_muted": "#5EEAD4",
-        "tint_rgb": [130.0, 238.0, 224.0],
-        "badge_hex": "14B8A6",
-        "chart": ["#2DD4BF", "#60A5FA", "#FBBF24", "#64748B"],
     },
 }
 
@@ -106,7 +85,6 @@ def wrap_text(text: str, max_chars: int, max_lines: int = 2) -> list[str]:
             cur = w
             if len(lines) == max_lines - 1:
                 break
-    # Append remaining words cleanly and truncate if needed
     rest_idx = sum(len(l.split()) for l in lines) + len(cur.split())
     tail = [cur] + words[rest_idx:]
     last = " ".join(tail)
@@ -123,11 +101,8 @@ def fit_font_size(text: str, max_width_px: float, base_size: float, min_size: fl
 
 
 def _cutout_subject(img_rgb: Image.Image) -> Image.Image:
-    """Cut subject out cleanly from plain OR sticker-outlined backdrop."""
     W, H = img_rgb.size
     arr = np.array(img_rgb, dtype=np.float32)
-
-    # Detect if image has white sticker outline separating subject from border background
     is_white_ring = (arr[:, :, 0] > 232) & (arr[:, :, 1] > 232) & (arr[:, :, 2] > 232)
     ring_frac = float(np.mean(is_white_ring))
 
@@ -153,7 +128,6 @@ def _cutout_subject(img_rgb: Image.Image) -> Image.Image:
         fg = (~visited) & (~is_white_ring)
         fg_img = Image.fromarray((fg * 255).astype(np.uint8), mode="L").filter(ImageFilter.MinFilter(7))
     else:
-        # Plain backdrop thresholding from top/side border color median
         border_px = np.vstack([arr[0, :, :], arr[:H // 2, 0, :], arr[:H // 2, -1, :]])
         bg_med = np.median(border_px, axis=0)
         dist = np.linalg.norm(arr - bg_med, axis=2)
@@ -178,7 +152,6 @@ def _cutout_subject(img_rgb: Image.Image) -> Image.Image:
                     q.append((ny, nx))
         fg_img = Image.fromarray(((~visited) * 255).astype(np.uint8), mode="L").filter(ImageFilter.MinFilter(3))
 
-    # Fill interior holes via exterior flood fill on inverted mask
     inv = np.array(fg_img) < 128
     hole_vis = np.zeros((H, W), dtype=bool)
     hq = deque([(0, 0), (0, W - 1)])
@@ -193,7 +166,6 @@ def _cutout_subject(img_rgb: Image.Image) -> Image.Image:
                 hq.append((ny, nx))
     fg_filled = (~hole_vis).astype(np.uint8) * 255
 
-    # Keep largest connected component to drop detached specks
     lbl = np.zeros((H, W), dtype=np.int32)
     best_pts = []
     for y in range(H):
@@ -220,7 +192,6 @@ def _cutout_subject(img_rgb: Image.Image) -> Image.Image:
 
 
 def ensure_portrait_assets(theme: dict) -> tuple[str, str, list]:
-    """Ensure portrait_rgba.webp, portrait_face.webp, and portrait_dots.json exist."""
     os.makedirs(ASSETS_DIR, exist_ok=True)
     rgba_path = os.path.join(ASSETS_DIR, "portrait_rgba.webp")
     face_path = os.path.join(ASSETS_DIR, "portrait_face.webp")
@@ -290,7 +261,6 @@ def ensure_portrait_assets(theme: dict) -> tuple[str, str, list]:
             face_path, "WEBP", quality=92, method=6
         )
 
-        # Generate 6,000-9,000 coarser hero intro dots
         dots = []
         c_spacing = 3.55
         c_dy = c_spacing * math.sqrt(3) / 2.0
@@ -375,14 +345,12 @@ def fetch_github_data(username: str) -> dict:
     followers = int(user_info.get("followers", 0))
     public_repos_count = len(own_repos)
 
-    # Top 4 repos: most-starred first, tie-broken by most recently pushed
     top_repos = sorted(
-        own_repos,
+        [r for r in own_repos if r["name"].lower() != username.lower()],
         key=lambda r: (int(r.get("stargazers_count", 0)), str(r.get("pushed_at", ""))),
         reverse=True,
     )[:4]
 
-    # Fill missing repo descriptions from README if any lack description
     for r in top_repos:
         if not (r.get("description") or "").strip():
             try:
@@ -397,7 +365,6 @@ def fetch_github_data(username: str) -> dict:
             except Exception:
                 r["description"] = f"{r['name']} ({r.get('language') or 'Code'}) project"
 
-    # Contributions + language bytes via GraphQL if token present, else REST
     lang_bytes: dict[str, int] = {}
     daily_contrib: list[tuple[str, int]] = []
     yearly_contrib = 0
@@ -465,11 +432,9 @@ def fetch_github_data(username: str) -> dict:
                 if r.get("language"):
                     lang_bytes[r["language"]] = lang_bytes.get(r["language"], 0) + max(1, int(r.get("size", 1))) * 1024
 
-    # Cumulative forks over last 30 days
     today_dt = datetime.now(timezone.utc).date()
     day_keys = [d for d, _ in daily_contrib] if daily_contrib else [(today_dt - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
     cum_forks = [(d, total_forks) for d in day_keys]
-
     star_slices = sorted(
         [(r["name"], int(r.get("stargazers_count", 0))) for r in own_repos if int(r.get("stargazers_count", 0)) > 0],
         key=lambda x: x[1],
@@ -491,7 +456,6 @@ def fetch_github_data(username: str) -> dict:
 
 
 def _backdrop_layer(w: int, h: int, theme: dict, seed: int = 42) -> tuple[str, str]:
-    """Return (<defs>, <g class='backdrop'>) with aurora blobs, faint dot grid, bokeh, twinkling stars."""
     rng = np.random.default_rng(seed)
     defs = f"""
   <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -511,44 +475,52 @@ def _backdrop_layer(w: int, h: int, theme: dict, seed: int = 42) -> tuple[str, s
     <stop offset="0%" stop-color="{theme['blob3']}" stop-opacity="0.22"/>
     <stop offset="100%" stop-color="{theme['blob3']}" stop-opacity="0"/>
   </radialGradient>
-  <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-    <circle cx="12" cy="12" r="0.9" fill="{theme['accent']}" fill-opacity="0.14"/>
+  <pattern id="dotGrid" width="22" height="22" patternUnits="userSpaceOnUse">
+    <circle cx="11" cy="11" r="0.95" fill="{theme['accent']}" fill-opacity="0.16"/>
   </pattern>
   <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
-    <feGaussianBlur stdDeviation="2.4" result="blur"/>
+    <feGaussianBlur stdDeviation="2.2" result="blur"/>
     <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
   </filter>"""
 
-    bokeh = []
-    for _ in range(14):
-        bx = round(float(rng.uniform(30, w - 30)), 1)
-        by = round(float(rng.uniform(25, h - 25)), 1)
-        br = round(float(rng.uniform(10, 34)), 1)
-        op = round(float(rng.uniform(0.04, 0.11)), 3)
-        bokeh.append(f'<circle cx="{bx}" cy="{by}" r="{br}" fill="{theme["accent"]}" fill-opacity="{op}"/>')
-
-    stars = []
-    for i in range(28):
-        sx = round(float(rng.uniform(18, w - 18)), 1)
-        sy = round(float(rng.uniform(18, h - 18)), 1)
-        sr = round(float(rng.uniform(0.9, 2.0)), 2)
-        dur = round(float(rng.uniform(2.6, 5.4)), 2)
-        del_s = round(float(rng.uniform(0.0, 3.2)), 2)
-        stars.append(
-            f'<circle class="star" cx="{sx}" cy="{sy}" r="{sr}" fill="{theme["accent_bright"]}" '
-            f'style="animation-duration:{dur}s;animation-delay:{del_s}s"/>'
-        )
+    bokeh = [
+        f'<circle cx="{round(float(rng.uniform(24, w-24)), 1)}" cy="{round(float(rng.uniform(24, h-24)), 1)}" '
+        f'r="{round(float(rng.uniform(9, 28)), 1)}" fill="{theme["accent"]}" fill-opacity="{round(float(rng.uniform(0.05, 0.12)), 3)}"/>'
+        for _ in range(10)
+    ]
+    stars = [
+        f'<circle class="star" cx="{round(float(rng.uniform(16, w-16)), 1)}" cy="{round(float(rng.uniform(16, h-16)), 1)}" '
+        f'r="{round(float(rng.uniform(0.9, 1.9)), 2)}" fill="{theme["accent_bright"]}" '
+        f'style="animation-duration:{round(float(rng.uniform(2.6, 5.2)), 2)}s;animation-delay:{round(float(rng.uniform(0, 3)), 2)}s"/>'
+        for _ in range(18)
+    ]
 
     body = f"""
   <rect width="{w}" height="{h}" rx="18" fill="url(#bgGrad)"/>
   <rect width="{w}" height="{h}" rx="18" fill="url(#dotGrid)"/>
-  <ellipse class="aurora1" cx="{int(w*0.22)}" cy="{int(h*0.28)}" rx="{int(w*0.36)}" ry="{int(h*0.42)}" fill="url(#blobA)"/>
-  <ellipse class="aurora2" cx="{int(w*0.78)}" cy="{int(h*0.64)}" rx="{int(w*0.34)}" ry="{int(h*0.46)}" fill="url(#blobB)"/>
-  <ellipse class="aurora1" cx="{int(w*0.52)}" cy="{int(h*0.18)}" rx="{int(w*0.28)}" ry="{int(h*0.32)}" fill="url(#blobC)"/>
+  <ellipse class="aurora1" cx="{int(w*0.25)}" cy="{int(h*0.30)}" rx="{int(w*0.42)}" ry="{int(h*0.44)}" fill="url(#blobA)"/>
+  <ellipse class="aurora2" cx="{int(w*0.76)}" cy="{int(h*0.66)}" rx="{int(w*0.40)}" ry="{int(h*0.46)}" fill="url(#blobB)"/>
+  <ellipse class="aurora1" cx="{int(w*0.54)}" cy="{int(h*0.18)}" rx="{int(w*0.34)}" ry="{int(h*0.34)}" fill="url(#blobC)"/>
   <g>{"".join(bokeh)}</g>
   <g>{"".join(stars)}</g>
-  <rect x="0.75" y="0.75" width="{w-1.5}" height="{h-1.5}" rx="17.5" fill="none" stroke="{theme['card_border']}" stroke-width="1.2"/>"""
+  <rect x="0.8" y="0.8" width="{w-1.6}" height="{h-1.6}" rx="17.4" fill="none" stroke="{theme.get('glow_border', theme['card_border'])}" stroke-width="1.2"/>"""
     return defs, body
+
+
+def _mac_window_bar(w: int, title: str, theme: dict, clip_id: str, logo_b64: str = "") -> str:
+    win_bar = theme.get("win_bar", "#0F172A")
+    logo_el = f'<image href="{logo_b64}" x="{w - 34}" y="7" width="18" height="18"/>' if logo_b64 else ""
+    return f"""
+  <clipPath id="{clip_id}">
+    <rect x="0" y="0" width="{w}" height="34" rx="18"/>
+  </clipPath>
+  <path d="M18 0 H{w-18} A18 18 0 0 1 {w} 18 V34 H0 V18 A18 18 0 0 1 18 0 Z" fill="{win_bar}" fill-opacity="0.95"/>
+  <line x1="0" y1="34" x2="{w}" y2="34" stroke="{theme['card_border']}" stroke-width="1"/>
+  <circle cx="20" cy="17" r="5.5" fill="#FF5F56"/>
+  <circle cx="38" cy="17" r="5.5" fill="#FFBD2E"/>
+  <circle cx="56" cy="17" r="5.5" fill="#27C93F"/>
+  <text x="{w/2}" y="21" text-anchor="middle" class="winTitle">{esc(title)}</text>
+  {logo_el}"""
 
 
 def _typing_tspans(text: str, x: float, y: float, start_delay: float, step: float, cls: str, style_attr: str = "") -> tuple[str, float]:
@@ -569,50 +541,12 @@ def _get_logo_b64() -> str:
     return ""
 
 
-def _mac_window_chrome(x: int, y: int, w: int, h: int, title: str, theme: dict, clip_id: str) -> str:
-    """Render an authentic MantOS WebOS MacWindow frame with traffic lights."""
-    win_bar = theme.get("win_bar", "#0F172A")
-    gborder = theme.get("glow_border", theme["card_border"])
-    return f"""
-  <clipPath id="{clip_id}">
-    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16"/>
-  </clipPath>
-  <g>
-    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{theme['card_bg']}" stroke="{gborder}" stroke-width="1.2"/>
-    <g clip-path="url(#{clip_id})">
-      <rect x="{x}" y="{y}" width="{w}" height="32" fill="{win_bar}" fill-opacity="0.96"/>
-      <line x1="{x}" y1="{y+32}" x2="{x+w}" y2="{y+32}" stroke="{theme['card_border']}" stroke-width="1"/>
-    </g>
-    <circle cx="{x+18}" cy="{y+16}" r="5.5" fill="#FF5F56"/>
-    <circle cx="{x+36}" cy="{y+16}" r="5.5" fill="#FFBD2E"/>
-    <circle cx="{x+54}" cy="{y+16}" r="5.5" fill="#27C93F"/>
-    <text x="{x + w/2}" y="{y+20}" text-anchor="middle" class="winTitle">{esc(title)}</text>
-  </g>"""
-
-
-def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: str = "") -> str:
-    W, H = 1000, 480
+def build_hero_profile_svg(cfg: dict, theme: dict, logo_b64: str) -> str:
+    W, H = 480, 440
     defs, bg = _backdrop_layer(W, H, theme, seed=101)
+    bar = _mac_window_bar(W, "MantOS WebOS — Profile.app", theme, "hpClip", logo_b64)
 
-    # Portrait slot on the RIGHT inside MacWindow (x=578..958, y=82..462 -> 380x380, source 420x420)
-    px_off, py_off = 578.0, 82.0
-    scale = 380.0 / 420.0
-    rng = np.random.default_rng(7)
-    dot_els = []
-    for dx_raw, dy_raw, r_raw, col in dots:
-        cx = round(px_off + dx_raw * scale, 1)
-        cy = round(py_off + dy_raw * scale, 1)
-        rad = round(max(1.0, r_raw * scale), 2)
-        ox = round(float(rng.uniform(-760, 180)), 1)
-        oy = round(float(rng.uniform(-220, 220)), 1)
-        delay = round(float(rng.uniform(0.05, 1.35)), 2)
-        dot_els.append(
-            f'<circle class="hd" cx="{cx}" cy="{cy}" r="{rad}" fill="{col}" '
-            f'style="--ox:{ox}px;--oy:{oy}px;animation-delay:{delay}s"/>'
-        )
-
-    # Left column typography inside MacWindow (x = 42 .. 554, max width = 512px)
-    max_text_w = 512.0
+    max_w = 428.0
     name_txt = cfg["name"]
     role_txt = cfg["role"]
     extra_txt = cfg["extra"]
@@ -620,31 +554,125 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
     phil_txt = cfg.get("philosophy", "Concept → Experiment → Prototype → Custom Architecture")
     phrases = cfg["phrases"][:3]
 
-    name_sz = fit_font_size(name_txt, max_text_w, 42.0, min_size=22.0, char_factor=0.60)
-    role_sz = fit_font_size(role_txt, max_text_w, 16.5, min_size=12.0, char_factor=0.54)
-    extra_sz = fit_font_size(extra_txt, max_text_w, 13.5, min_size=11.0, char_factor=0.53)
-    tag_sz = fit_font_size(f'"{tag_txt}"', max_text_w - 44, 12.8, min_size=10.5, char_factor=0.52)
-    phil_sz = fit_font_size(f"— {phil_txt}", max_text_w - 44, 11.2, min_size=9.5, char_factor=0.52)
+    name_sz = fit_font_size(name_txt, max_w, 38.0, min_size=21.0, char_factor=0.60)
+    role_sz = fit_font_size(role_txt, max_w, 15.0, min_size=11.0, char_factor=0.54)
+    extra_sz = fit_font_size(extra_txt, max_w, 13.0, min_size=10.5, char_factor=0.54)
+    tag_lines = wrap_text(f'"{tag_txt}"', max_chars=44, max_lines=2)
 
-    t0 = 0.45
-    hi_el, t1 = _typing_tspans("HI, I'M", 44, 112, t0, 0.045, "hi")
-    name_el, t2 = _typing_tspans(name_txt, 44, 158, t1 + 0.10, 0.052, "heroName", f'font-size="{name_sz}px"')
-    role_el, t3 = _typing_tspans(role_txt, 44, 190, t2 + 0.08, 0.022, "heroRole", f'font-size="{role_sz}px"')
-    extra_el, t4 = _typing_tspans(extra_txt, 44, 216, t3 + 0.08, 0.020, "heroExtra", f'font-size="{extra_sz}px"')
-    tag_el, t5 = _typing_tspans(f'"{tag_txt}"', 76, 256, t4 + 0.08, 0.018, "heroTag", f'font-size="{tag_sz}px"')
+    t0 = 0.20
+    hi_el, t1 = _typing_tspans("HI, I'M", 26, 98, t0, 0.035, "hi")
+    name_el, t2 = _typing_tspans(name_txt, 26, 138, t1 + 0.05, 0.038, "heroName", f'font-size="{name_sz}px"')
+    role_el, t3 = _typing_tspans(role_txt, 26, 168, t2 + 0.05, 0.015, "heroRole", f'font-size="{role_sz}px"')
+    extra_el, t4 = _typing_tspans(extra_txt, 26, 194, t3 + 0.04, 0.014, "heroExtra", f'font-size="{extra_sz}px"')
+
+    tag_svg = "".join(
+        f'<text x="52" y="{236 + i * 19}" class="heroTag">{esc(ln)}</text>'
+        for i, ln in enumerate(tag_lines)
+    )
 
     phrase_els = []
     for idx, ph in enumerate(phrases):
-        psz = fit_font_size("> " + ph + " |", max_text_w - 36, 14.5, min_size=10.5, char_factor=0.56)
+        psz = fit_font_size("> " + ph + " |", max_w - 28, 14.0, min_size=10.5, char_factor=0.56)
         phrase_els.append(
-            f'<text x="58" y="340" class="phrase p{idx+1}" font-size="{psz}px">&gt; {esc(ph)} <tspan class="cur">|</tspan></text>'
+            f'<text x="40" y="346" class="phrase p{idx+1}" font-size="{psz}px">&gt; {esc(ph)} <tspan class="cur">|</tspan></text>'
         )
 
-    topbar_logo = f'<image href="{logo_b64}" x="18" y="6" width="18" height="18"/>' if logo_b64 else ""
-    win_chrome = _mac_window_chrome(18, 42, 964, 424, "MantOS WebOS — Profile.app", theme, "heroWinClip")
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(name_txt)} Profile Window">
+<title>{esc(name_txt)} — MantOS WebOS Profile</title>
+<defs>{defs}</defs>
+<style>
+  text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
+  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['text_muted']}; }}
+  .sysOnline {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #67E8F9; letter-spacing: 0.7px; }}
+  .aurora1 {{ animation: driftA 18s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
+  .aurora2 {{ animation: driftB 22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
+  .star {{ animation: twinkle 4s ease-in-out infinite; }}
+  .pulseDot {{ animation: pulseSlow 2s ease-in-out infinite; }}
+  .ch {{ fill-opacity: 0; animation: typeChar 0.06s linear forwards; }}
+  .hi {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 2.8px; fill: {theme['accent']}; }}
+  .heroName {{ font-weight: 800; fill: {theme['text_main']}; filter: url(#softGlow); letter-spacing: -0.4px; }}
+  .heroRole {{ font-weight: 600; fill: {theme['text_sub']}; }}
+  .heroExtra {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {theme['accent']}; }}
+  .heroTag {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-style: italic; font-weight: 600; fill: #E2E8F0; }}
+  .quoteSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {theme['text_muted']}; }}
+  .phrase {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; fill: #67E8F9; opacity: 0; }}
+  .p1 {{ animation: cyclePhrase 12s linear infinite 2.2s; }}
+  .p2 {{ animation: cyclePhrase 12s linear infinite 6.2s; }}
+  .p3 {{ animation: cyclePhrase 12s linear infinite 10.2s; }}
+  .cur {{ fill: {theme['accent']}; animation: blink 0.85s steps(2, start) infinite; }}
+  .chipLabel {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; }}
+  @keyframes pulseSlow {{ 0%, 100% {{ opacity: 0.55; }} 50% {{ opacity: 1; }} }}
+  @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(20px, 14px); }} }}
+  @keyframes driftB {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(-20px, -14px); }} }}
+  @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.95; }} }}
+  @keyframes typeChar {{ from {{ fill-opacity: 0; }} to {{ fill-opacity: 1; }} }}
+  @keyframes cyclePhrase {{
+    0%, 2% {{ opacity: 0; transform: translateY(4px); }}
+    6%, 28% {{ opacity: 1; transform: translateY(0px); }}
+    33%, 100% {{ opacity: 0; transform: translateY(-4px); }}
+  }}
+  @keyframes blink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
+</style>
+{bg}
+{bar}
+  <rect x="26" y="48" width="270" height="26" rx="13" fill="#020617" fill-opacity="0.9" stroke="#06B6D4" stroke-opacity="0.4"/>
+  <circle class="pulseDot" cx="40" cy="61" r="3.5" fill="#22D3EE"/>
+  <text x="51" y="65" class="sysOnline">SYSTEM ONLINE // ACTIVE</text>
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(name_txt)} GitHub Hero">
-<title>{esc(name_txt)} — MantOS WebOS Animated Hero</title>
+  {hi_el}
+  {name_el}
+  {role_el}
+  {extra_el}
+
+  <rect x="26" y="212" width="428" height="86" rx="12" fill="#0B1624" fill-opacity="0.90" stroke="#1E293B" stroke-width="1.1"/>
+  <path d="M40 226 L34 235 H39 L37 244 L45 233 H39 Z" fill="#FBBF24"/>
+  {tag_svg}
+  <text x="52" y="284" class="quoteSub">— {esc(phil_txt)}</text>
+
+  <rect x="26" y="314" width="428" height="50" rx="12" fill="#020617" fill-opacity="0.92" stroke="#06B6D4" stroke-opacity="0.38"/>
+  {"".join(phrase_els)}
+
+  <g transform="translate(26, 384)">
+    <rect width="150" height="30" rx="15" fill="#083344" fill-opacity="0.88" stroke="#06B6D4" stroke-opacity="0.55"/>
+    <circle cx="15" cy="15" r="3.5" fill="#67E8F9"/>
+    <text x="25" y="19" class="chipLabel" fill="#67E8F9">Full Stack Dev</text>
+
+    <rect x="157" width="134" height="30" rx="15" fill="#022C22" fill-opacity="0.88" stroke="#10B981" stroke-opacity="0.55"/>
+    <circle cx="172" cy="15" r="3.5" fill="#6EE7B7"/>
+    <text x="182" y="19" class="chipLabel" fill="#6EE7B7">System Builder</text>
+
+    <rect x="298" width="130" height="30" rx="15" fill="#3B0764" fill-opacity="0.88" stroke="#A855F7" stroke-opacity="0.55"/>
+    <circle cx="313" cy="15" r="3.5" fill="#D8B4FE"/>
+    <text x="323" y="19" class="chipLabel" fill="#D8B4FE">Vibe Engineer</text>
+  </g>
+</svg>
+"""
+
+
+def build_hero_avatar_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: str) -> str:
+    W, H = 480, 440
+    defs, bg = _backdrop_layer(W, H, theme, seed=107)
+    bar = _mac_window_bar(W, "MantOS WebOS — Avatar.app", theme, "haClip", logo_b64)
+
+    # Center 372x372 portrait cleanly inside (54..426, y=42..414)
+    px_off, py_off = 54.0, 42.0
+    scale = 372.0 / 420.0
+    rng = np.random.default_rng(7)
+    dot_els = []
+    for dx_raw, dy_raw, r_raw, col in dots:
+        cx = round(px_off + dx_raw * scale, 1)
+        cy = round(py_off + dy_raw * scale, 1)
+        rad = round(max(1.0, r_raw * scale), 2)
+        ox = round(float(rng.uniform(-340, 340)), 1)
+        oy = round(float(rng.uniform(-220, 220)), 1)
+        delay = round(float(rng.uniform(0.05, 1.35)), 2)
+        dot_els.append(
+            f'<circle class="hd" cx="{cx}" cy="{cy}" r="{rad}" fill="{col}" '
+            f'style="--ox:{ox}px;--oy:{oy}px;animation-delay:{delay}s"/>'
+        )
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(cfg['name'])} Dot Portrait">
+<title>{esc(cfg['name'])} — Animated Dot Portrait</title>
 <defs>{defs}
   <radialGradient id="portraitHalo" cx="50%" cy="50%" r="50%">
     <stop offset="0%" stop-color="{theme['accent']}" stop-opacity="0.34"/>
@@ -657,42 +685,24 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
     <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
   </linearGradient>
   <clipPath id="portraitClip">
-    <rect x="578" y="82" width="380" height="380" rx="22"/>
+    <rect x="54" y="42" width="372" height="372" rx="22"/>
   </clipPath>
 </defs>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
-  .mono {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }}
-  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 600; fill: {theme['text_muted']}; letter-spacing: 0.4px; }}
-  .topBrand {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 800; fill: {theme['text_main']}; letter-spacing: 0.5px; }}
-  .topMenu {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 500; fill: {theme['text_muted']}; }}
-  .sysOnline {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #67E8F9; letter-spacing: 0.8px; }}
+  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['text_muted']}; }}
+  .chipLabel {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; fill: {theme['accent_bright']}; letter-spacing: 0.5px; }}
   .aurora1 {{ animation: driftA 18s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
   .aurora2 {{ animation: driftB 22s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
   .star {{ animation: twinkle 4s ease-in-out infinite; }}
-  .pulseDot {{ animation: pulseSlow 2s ease-in-out infinite; }}
   .hd {{
     opacity: 0;
     animation: flyIn 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards, dotRest 0.8s ease-out 3.2s forwards;
   }}
   .portraitImg {{ opacity: 0; animation: fadePortrait 1.2s ease-out 2.5s forwards; }}
   .sweep {{ opacity: 0; animation: lightSweep 1.3s ease-in-out 2.9s forwards; }}
-  .ch {{ fill-opacity: 0; animation: typeChar 0.08s linear forwards; }}
-  .hi {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 3px; fill: {theme['accent']}; }}
-  .heroName {{ font-weight: 800; fill: {theme['text_main']}; filter: url(#softGlow); letter-spacing: -0.5px; }}
-  .heroRole {{ font-weight: 600; fill: {theme['text_sub']}; }}
-  .heroExtra {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: {theme['accent']}; }}
-  .heroTag {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-style: italic; font-weight: 600; fill: #E2E8F0; }}
-  .quoteSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; fill: {theme['text_muted']}; }}
-  .phrase {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; fill: #67E8F9; opacity: 0; }}
-  .p1 {{ animation: cyclePhrase 12s linear infinite 3.6s; }}
-  .p2 {{ animation: cyclePhrase 12s linear infinite 7.6s; }}
-  .p3 {{ animation: cyclePhrase 12s linear infinite 11.6s; }}
-  .cur {{ fill: {theme['accent']}; animation: blink 0.85s steps(2, start) infinite; }}
-  .chipLabel {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }}
-  @keyframes pulseSlow {{ 0%, 100% {{ opacity: 0.55; }} 50% {{ opacity: 1; }} }}
-  @keyframes driftA {{ from {{ transform: translate(0px, 0px) scale(1); }} to {{ transform: translate(28px, 18px) scale(1.08); }} }}
-  @keyframes driftB {{ from {{ transform: translate(0px, 0px) scale(1); }} to {{ transform: translate(-26px, -16px) scale(1.06); }} }}
+  @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(20px, 14px); }} }}
+  @keyframes driftB {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(-20px, -14px); }} }}
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.95; }} }}
   @keyframes flyIn {{
     0% {{ opacity: 0; transform: translate(var(--ox), var(--oy)) scale(0.35); }}
@@ -706,86 +716,94 @@ def build_hero_svg(cfg: dict, theme: dict, rgba_b64: str, dots: list, logo_b64: 
     35% {{ opacity: 0.9; }}
     100% {{ opacity: 0; transform: translateX(420px); }}
   }}
-  @keyframes typeChar {{ from {{ fill-opacity: 0; }} to {{ fill-opacity: 1; }} }}
-  @keyframes cyclePhrase {{
-    0%, 2% {{ opacity: 0; transform: translateY(4px); }}
-    6%, 28% {{ opacity: 1; transform: translateY(0px); }}
-    33%, 100% {{ opacity: 0; transform: translateY(-4px); }}
-  }}
-  @keyframes blink {{ 0%, 49% {{ opacity: 1; }} 50%, 100% {{ opacity: 0; }} }}
 </style>
 {bg}
-  <!-- MantOS MacTopBar -->
-  <path d="M18 0 H982 A18 18 0 0 1 1000 18 V30 H0 V18 A18 18 0 0 1 18 0 Z" fill="#020617" fill-opacity="0.94"/>
-  <line x1="0" y1="30" x2="1000" y2="30" stroke="#1E293B" stroke-width="1"/>
-  {topbar_logo}
-  <text x="42" y="19" class="topBrand">MantOS</text>
-  <text x="108" y="19" class="topMenu">Finder    Terminal    Projects    Telemetry</text>
-  <circle class="pulseDot" cx="718" cy="15" r="3.6" fill="#22D3EE"/>
-  <text x="982" y="19" text-anchor="end" class="sysOnline">SYSTEM ONLINE // ARCHITECTURE ACTIVE</text>
-
-  {win_chrome}
-  <circle cx="768" cy="272" r="185" fill="url(#portraitHalo)"/>
-  <circle cx="768" cy="272" r="172" fill="none" stroke="#06B6D4" stroke-opacity="0.24" stroke-width="1"/>
+{bar}
+  <circle cx="240" cy="228" r="184" fill="url(#portraitHalo)"/>
+  <circle cx="240" cy="228" r="172" fill="none" stroke="#06B6D4" stroke-opacity="0.28" stroke-width="1.1"/>
   <g clip-path="url(#portraitClip)">
     <g>{"".join(dot_els)}</g>
-    <image class="portraitImg" href="{rgba_b64}" x="578" y="82" width="380" height="380" preserveAspectRatio="xMidYMid meet"/>
-    <rect class="sweep" x="578" y="82" width="140" height="380" fill="url(#sweepGrad)"/>
+    <image class="portraitImg" href="{rgba_b64}" x="54" y="42" width="372" height="372" preserveAspectRatio="xMidYMid meet"/>
+    <rect class="sweep" x="54" y="42" width="140" height="372" fill="url(#sweepGrad)"/>
   </g>
+  <rect x="96" y="392" width="288" height="28" rx="14" fill="#020617" fill-opacity="0.88" stroke="#06B6D4" stroke-opacity="0.35"/>
+  <text x="240" y="410" text-anchor="middle" class="chipLabel">@{esc(cfg['username'])}  ·  SURAT, GUJARAT</text>
+</svg>
+"""
 
-  <!-- Mindset Quote Glass Card -->
-  <rect x="44" y="232" width="510" height="62" rx="12" fill="#0B1624" fill-opacity="0.88" stroke="#1E293B" stroke-width="1.1"/>
-  <path d="M62 246 L55 256 H61 L59 266 L67 254 H61 Z" fill="#FBBF24"/>
-  {tag_el}
-  <text x="76" y="279" class="quoteSub" font-size="{phil_sz}px">— {esc(phil_txt)}</text>
 
-  <!-- MantraCLI Looping Terminal Bar -->
-  <rect x="44" y="310" width="510" height="48" rx="12" fill="#020617" fill-opacity="0.92" stroke="#06B6D4" stroke-opacity="0.35" stroke-width="1"/>
-  {hi_el}
-  {name_el}
-  {role_el}
-  {extra_el}
-  {"".join(phrase_els)}
+def build_about_id_svg(cfg: dict, theme: dict, face_b64: str, data: dict, logo_b64: str) -> str:
+    W, H = 480, 500
+    defs, bg = _backdrop_layer(W, H, theme, seed=202)
+    bar = _mac_window_bar(W, "Finder — MantOS Creator Pass", theme, "aidClip", logo_b64)
 
-  <!-- 3 Official RoleBadge Pills -->
-  <g transform="translate(44, 382)">
-    <rect width="176" height="30" rx="15" fill="#083344" fill-opacity="0.85" stroke="#06B6D4" stroke-opacity="0.55"/>
-    <circle cx="16" cy="15" r="3.5" fill="#67E8F9"/>
-    <text x="27" y="19" class="chipLabel" fill="#67E8F9">Full Stack Developer</text>
+    id_name = cfg["name"]
+    id_name_sz = fit_font_size(id_name, 260.0, 22.0, min_size=14.0, char_factor=0.58)
+    id_role = cfg.get("short_role", cfg["role"])
+    id_role_sz = fit_font_size(id_role, 260.0, 14.0, min_size=11.0, char_factor=0.54)
+    id_extra = cfg.get("short_extra", cfg["extra"])
+    id_extra_sz = fit_font_size(id_extra, 260.0, 12.5, min_size=10.5, char_factor=0.52)
 
-    <rect x="186" width="142" height="30" rx="15" fill="#022C22" fill-opacity="0.85" stroke="#10B981" stroke-opacity="0.55"/>
-    <circle cx="202" cy="15" r="3.5" fill="#6EE7B7"/>
-    <text x="213" y="19" class="chipLabel" fill="#6EE7B7">System Builder</text>
+    bars = []
+    bx = 114
+    rng = np.random.default_rng(19)
+    while bx < 366:
+        bw = int(rng.choice([2, 3, 4, 6]))
+        bars.append(f'<rect x="{bx}" y="422" width="{bw}" height="28" rx="1" fill="#67E8F9" fill-opacity="0.74"/>')
+        bx += bw + int(rng.choice([2, 3, 4]))
 
-    <rect x="338" width="136" height="30" rx="15" fill="#3B0764" fill-opacity="0.85" stroke="#A855F7" stroke-opacity="0.55"/>
-    <circle cx="354" cy="15" r="3.5" fill="#D8B4FE"/>
-    <text x="365" y="19" class="chipLabel" fill="#D8B4FE">Vibe Engineer</text>
+    id_logo = f'<image href="{logo_b64}" x="108" y="76" width="20" height="20"/>' if logo_b64 else ""
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="MantOS Creator ID Card">
+<title>{esc(id_name)} — MantOS Creator Pass</title>
+<defs>{defs}
+  <clipPath id="faceClip">
+    <rect x="155" y="106" width="170" height="172" rx="16"/>
+  </clipPath>
+</defs>
+<style>
+  text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
+  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['text_muted']}; }}
+  .aurora1 {{ animation: driftA 20s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
+  .aurora2 {{ animation: driftB 24s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
+  .star {{ animation: twinkle 4.2s ease-in-out infinite; }}
+  .lanyardSwing {{ transform-origin: 240px 36px; animation: swing 6s ease-in-out infinite; }}
+  .idHeader {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 2px; fill: {theme['accent']}; }}
+  .idName {{ font-weight: 800; fill: {theme['text_main']}; }}
+  .idRole {{ font-weight: 600; fill: {theme['text_sub']}; }}
+  .idExtra {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: #6EE7B7; }}
+  .idCode {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; fill: {theme['accent']}; letter-spacing: 1px; }}
+  @keyframes swing {{ 0%, 100% {{ transform: rotate(-1.5deg); }} 50% {{ transform: rotate(1.5deg); }} }}
+  @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(20px, 14px); }} }}
+  @keyframes driftB {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(-20px, -14px); }} }}
+  @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.95; }} }}
+</style>
+{bg}
+{bar}
+  <g class="lanyardSwing">
+    <path d="M229 34 L235 54 L245 54 L251 34" fill="#0891B2" fill-opacity="0.65" stroke="#22D3EE" stroke-opacity="0.4"/>
+    <rect x="225" y="46" width="30" height="14" rx="5" fill="#0891B2" stroke="#67E8F9" stroke-width="1"/>
+    <rect x="86" y="56" width="308" height="418" rx="18" fill="#0B1324" fill-opacity="0.94" stroke="#06B6D4" stroke-opacity="0.34" stroke-width="1.2"/>
+    <rect x="205" y="66" width="70" height="6" rx="3" fill="#020617" stroke="#1E293B"/>
+    {id_logo}
+    <text x="246" y="90" text-anchor="middle" class="idHeader">MANTOS CREATOR PASS</text>
+    <rect x="155" y="106" width="170" height="172" rx="16" fill="#020617" stroke="#1E293B" stroke-width="1.2"/>
+    <image href="{face_b64}" x="155" y="106" width="170" height="172" clip-path="url(#faceClip)" preserveAspectRatio="xMidYMid slice"/>
+    <text x="240" y="306" text-anchor="middle" class="idName" font-size="{id_name_sz}px">{esc(id_name)}</text>
+    <text x="240" y="330" text-anchor="middle" class="idRole" font-size="{id_role_sz}px">{esc(id_role)}</text>
+    <text x="240" y="352" text-anchor="middle" class="idExtra" font-size="{id_extra_sz}px">{esc(id_extra)}</text>
+    <line x1="112" y1="370" x2="368" y2="370" stroke="#1E293B" stroke-width="1"/>
+    <text x="240" y="394" text-anchor="middle" class="idCode">@{esc(cfg['username'])}  ·  {data['public_repos']} REPOS</text>
+    <rect x="104" y="410" width="272" height="50" rx="10" fill="#020617" fill-opacity="0.82" stroke="#1E293B"/>
+    {"".join(bars)}
   </g>
 </svg>
 """
-    return svg
 
 
-def build_about_svg(cfg: dict, theme: dict, face_b64: str, data: dict, logo_b64: str = "") -> str:
-    W, H = 1000, 540
-    defs, bg = _backdrop_layer(W, H, theme, seed=202)
-    win_chrome = _mac_window_chrome(18, 14, 964, 512, "Finder — MantOS Creator Pass & Featured Repositories", theme, "aboutWinClip")
-
-    # Swinging ID card on left inside window: x=38..324 (w=286), y=62..504 (h=442)
-    id_name = cfg["name"]
-    id_name_sz = fit_font_size(id_name, 240.0, 20.5, min_size=13.5, char_factor=0.58)
-    id_role = cfg.get("short_role", cfg["role"])
-    id_role_sz = fit_font_size(id_role, 240.0, 13.0, min_size=10.5, char_factor=0.54)
-    id_extra = cfg.get("short_extra", cfg["extra"])
-    id_extra_sz = fit_font_size(id_extra, 240.0, 11.8, min_size=10.0, char_factor=0.52)
-
-    bars = []
-    bx = 68
-    rng = np.random.default_rng(19)
-    while bx < 292:
-        bw = int(rng.choice([2, 3, 4, 6]))
-        bars.append(f'<rect x="{bx}" y="450" width="{bw}" height="26" rx="1" fill="#67E8F9" fill-opacity="0.72"/>')
-        bx += bw + int(rng.choice([2, 3, 4]))
+def build_about_repos_svg(cfg: dict, theme: dict, data: dict, logo_b64: str) -> str:
+    W, H = 480, 500
+    defs, bg = _backdrop_layer(W, H, theme, seed=219)
+    bar = _mac_window_bar(W, "Finder — Featured Repositories", theme, "arepClip", logo_b64)
 
     lang_colors = {
         "Python": theme["chart"][0],
@@ -797,12 +815,11 @@ def build_about_svg(cfg: dict, theme: dict, face_b64: str, data: dict, logo_b64:
     }
 
     cards = []
-    positions = [(352, 64), (664, 64), (352, 290), (664, 290)]
     for idx, repo in enumerate(data["top_repos"][:4]):
-        rx, ry = positions[idx]
+        ry = 52 + idx * 108
         rname = repo["name"]
-        rname_sz = fit_font_size(rname, 224.0, 17.5, min_size=13.0, char_factor=0.58)
-        desc_lines = wrap_text(repo.get("description") or f"{rname} project", max_chars=37, max_lines=3)
+        rname_sz = fit_font_size(rname, 220.0, 16.5, min_size=13.0, char_factor=0.58)
+        desc_lines = wrap_text(repo.get("description") or f"{rname} project", max_chars=52, max_lines=2)
         lang = repo.get("language") or "Code"
         lcol = lang_colors.get(lang, theme["accent"])
         stars = repo.get("stargazers_count", 0)
@@ -810,92 +827,61 @@ def build_about_svg(cfg: dict, theme: dict, face_b64: str, data: dict, logo_b64:
         updated = str(repo.get("pushed_at", ""))[:10]
 
         desc_svg = "".join(
-            f'<text x="{rx + 22}" y="{ry + 76 + li * 20}" class="repoDesc">{esc(ln)}</text>'
+            f'<text x="38" y="{ry + 54 + li * 17}" class="repoDesc">{esc(ln)}</text>'
             for li, ln in enumerate(desc_lines)
         )
         delay_s = round(0.15 * idx, 2)
         cards.append(f"""
   <g class="repoCard" style="animation-delay:{delay_s}s">
-    <rect x="{rx}" y="{ry}" width="298" height="210" rx="14" fill="#0B1324" fill-opacity="0.90" stroke="#1E293B" stroke-width="1.1"/>
-    <rect x="{rx + 20}" y="{ry + 20}" width="32" height="32" rx="9" fill="#083344" stroke="#06B6D4" stroke-opacity="0.45"/>
-    <path d="M{rx+30} {ry+30} h12 v12 h-12 z M{rx+33} {ry+34} h6 M{rx+33} {ry+38} h4" stroke="#67E8F9" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-    <text x="{rx + 62}" y="{ry + 42}" class="repoTitle" font-size="{rname_sz}px">{esc(rname)}</text>
+    <rect x="22" y="{ry}" width="436" height="96" rx="14" fill="#0B1324" fill-opacity="0.92" stroke="#1E293B" stroke-width="1.1"/>
+    <rect x="38" y="{ry + 12}" width="26" height="26" rx="7" fill="#083344" stroke="#06B6D4" stroke-opacity="0.45"/>
+    <path d="M46 {ry+20} h10 v10 h-10 z M48 {ry+23} h6 M48 {ry+27} h4" stroke="#67E8F9" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <text x="72" y="{ry + 31}" class="repoTitle" font-size="{rname_sz}px">{esc(rname)}</text>
+    <circle cx="292" cy="{ry + 25}" r="4.2" fill="{lcol}"/>
+    <text x="301" y="{ry + 29}" class="repoMeta">{esc(lang)}</text>
+    <g transform="translate(362, {ry + 19})">
+      <path d="M5 0.6 L6.3 3.4 L9.4 3.8 L7.1 5.9 L7.7 9 L5 7.5 L2.3 9 L2.9 5.9 L0.6 3.8 L3.7 3.4 Z" fill="{theme['chart'][2]}"/>
+      <text x="14" y="9.5" class="repoMeta">{stars}</text>
+    </g>
+    <g transform="translate(404, {ry + 19})">
+      <circle cx="2.5" cy="2" r="1.4" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.2"/>
+      <circle cx="7.5" cy="2" r="1.4" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.2"/>
+      <circle cx="5" cy="8.5" r="1.4" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.2"/>
+      <path d="M2.5 3.4 V4.8 C2.5 5.6 5 5.6 5 6.4 V7.1 M7.5 3.4 V4.8 C7.5 5.6 5 5.6 5 6.4" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.2"/>
+      <text x="13" y="9.5" class="repoMeta">{forks}</text>
+    </g>
+    <text x="444" y="{ry + 78}" text-anchor="end" class="repoDate">{esc(updated)}</text>
     {desc_svg}
-    <line x1="{rx + 20}" y1="{ry + 158}" x2="{rx + 278}" y2="{ry + 158}" stroke="#1E293B" stroke-width="0.9"/>
-    <circle cx="{rx + 26}" cy="{ry + 182}" r="4.5" fill="{lcol}"/>
-    <text x="{rx + 36}" y="{ry + 186}" class="repoMeta">{esc(lang)}</text>
-    <g transform="translate({rx + 124}, {ry + 175})">
-      <path d="M6 0.8 L7.5 4.0 L11 4.5 L8.5 6.9 L9.1 10.4 L6 8.7 L2.9 10.4 L3.5 6.9 L1 4.5 L4.5 4.0 Z" fill="{theme['chart'][2]}" fill-opacity="0.9"/>
-      <text x="16" y="11" class="repoMeta">{stars}</text>
-    </g>
-    <g transform="translate({rx + 170}, {ry + 175})">
-      <circle cx="3" cy="2.5" r="1.6" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.3"/>
-      <circle cx="9" cy="2.5" r="1.6" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.3"/>
-      <circle cx="6" cy="10" r="1.6" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.3"/>
-      <path d="M3 4.1 V5.5 C3 6.5 6 6.5 6 7.5 V8.4 M9 4.1 V5.5 C9 6.5 6 6.5 6 7.5" fill="none" stroke="{theme['chart'][0]}" stroke-width="1.3"/>
-      <text x="15" y="11" class="repoMeta">{forks}</text>
-    </g>
-    <text x="{rx + 278}" y="{ry + 186}" text-anchor="end" class="repoDate">{esc(updated)}</text>
   </g>""")
 
-    id_logo_svg = f'<image href="{logo_b64}" x="62" y="84" width="20" height="20"/>' if logo_b64 else ""
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="About and Featured Repositories">
-<title>{esc(id_name)} — MantOS Creator Pass &amp; Top Repositories</title>
-<defs>{defs}
-  <clipPath id="faceClip">
-    <rect x="96" y="110" width="170" height="172" rx="16"/>
-  </clipPath>
-</defs>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Featured Repositories">
+<title>{esc(cfg['name'])} — Top 4 Repositories</title>
+<defs>{defs}</defs>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
-  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 600; fill: {theme['text_muted']}; letter-spacing: 0.4px; }}
+  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['text_muted']}; }}
   .aurora1 {{ animation: driftA 20s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
   .aurora2 {{ animation: driftB 24s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
   .star {{ animation: twinkle 4.2s ease-in-out infinite; }}
-  .lanyardSwing {{ transform-origin: 181px 46px; animation: swing 6s ease-in-out infinite; }}
-  .idHeader {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 2px; fill: {theme['accent']}; }}
-  .idName {{ font-weight: 800; fill: {theme['text_main']}; }}
-  .idRole {{ font-weight: 600; fill: {theme['text_sub']}; }}
-  .idExtra {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; fill: #6EE7B7; }}
-  .idCode {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {theme['accent']}; letter-spacing: 1px; }}
   .repoCard {{ opacity: 0; animation: popIn 0.7s ease-out forwards; }}
   .repoTitle {{ font-weight: 700; fill: {theme['text_main']}; }}
-  .repoDesc {{ font-size: 12.6px; fill: {theme['text_sub']}; opacity: 0.92; }}
-  .repoMeta {{ font-size: 11.8px; font-weight: 600; fill: {theme['text_sub']}; }}
-  .repoDate {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {theme['text_muted']}; }}
-  @keyframes swing {{ 0%, 100% {{ transform: rotate(-1.4deg); }} 50% {{ transform: rotate(1.4deg); }} }}
+  .repoDesc {{ font-size: 12.2px; fill: {theme['text_sub']}; opacity: 0.92; }}
+  .repoMeta {{ font-size: 11.5px; font-weight: 600; fill: {theme['text_sub']}; }}
+  .repoDate {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {theme['text_muted']}; }}
   @keyframes popIn {{ from {{ opacity: 0; transform: translateY(10px); }} to {{ opacity: 1; transform: translateY(0px); }} }}
   @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(20px, 14px); }} }}
   @keyframes driftB {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(-20px, -14px); }} }}
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.95; }} }}
 </style>
 {bg}
-  {win_chrome}
-  <g class="lanyardSwing">
-    <path d="M170 46 L176 62 L186 62 L192 46" fill="#0891B2" fill-opacity="0.65" stroke="#22D3EE" stroke-opacity="0.4"/>
-    <rect x="166" y="54" width="30" height="14" rx="5" fill="#0891B2" stroke="#67E8F9" stroke-width="1"/>
-    <rect x="38" y="64" width="286" height="440" rx="18" fill="#0B1324" fill-opacity="0.94" stroke="#06B6D4" stroke-opacity="0.32" stroke-width="1.2"/>
-    <rect x="146" y="74" width="70" height="6" rx="3" fill="#020617" stroke="#1E293B"/>
-    {id_logo_svg}
-    <text x="186" y="98" text-anchor="middle" class="idHeader">MANTOS CREATOR PASS</text>
-    <rect x="96" y="110" width="170" height="172" rx="16" fill="#020617" stroke="#1E293B" stroke-width="1.2"/>
-    <image href="{face_b64}" x="96" y="110" width="170" height="172" clip-path="url(#faceClip)" preserveAspectRatio="xMidYMid slice"/>
-    <text x="181" y="314" text-anchor="middle" class="idName" font-size="{id_name_sz}px">{esc(id_name)}</text>
-    <text x="181" y="338" text-anchor="middle" class="idRole" font-size="{id_role_sz}px">{esc(id_role)}</text>
-    <text x="181" y="362" text-anchor="middle" class="idExtra" font-size="{id_extra_sz}px">{esc(id_extra)}</text>
-    <line x1="62" y1="386" x2="300" y2="386" stroke="#1E293B" stroke-width="0.9"/>
-    <text x="181" y="412" text-anchor="middle" class="idCode">@{esc(cfg['username'])}  ·  {data['public_repos']} REPOS</text>
-    <rect x="56" y="438" width="250" height="48" rx="10" fill="#020617" fill-opacity="0.8" stroke="#1E293B" stroke-width="0.8"/>
-    {"".join(bars)}
-  </g>
-  {"".join(cards)}
+{bar}
+{"".join(cards)}
 </svg>
 """
-    return svg
 
 
 def _line_chart_svg(x: int, y: int, w: int, h: int, title: str, subtitle: str, series: list[tuple[str, int]], color: str, grad_id: str, theme: dict) -> str:
-    pad_l, pad_r, pad_t, pad_b = 46, 22, 54, 34
+    pad_l, pad_r, pad_t, pad_b = 42, 18, 44, 28
     pw = w - pad_l - pad_r
     ph = h - pad_t - pad_b
     vals = [v for _, v in series] or [0]
@@ -919,44 +905,40 @@ def _line_chart_svg(x: int, y: int, w: int, h: int, title: str, subtitle: str, s
         gy = round(y + pad_t + ph * (1.0 - frac), 1)
         gval = int(round(vmax * frac))
         grid_lines.append(f'<line x1="{x+pad_l}" y1="{gy}" x2="{x+w-pad_r}" y2="{gy}" stroke="{theme["card_border"]}" stroke-dasharray="3 4"/>')
-        grid_lines.append(f'<text x="{x+pad_l-8}" y="{gy+4}" text-anchor="end" class="axisTxt">{gval}</text>')
+        grid_lines.append(f'<text x="{x+pad_l-6}" y="{gy+4}" text-anchor="end" class="axisTxt">{gval}</text>')
 
     return f"""
   <g>
-    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{theme['card_bg']}" stroke="{theme['card_border']}"/>
-    <text x="{x+20}" y="{y+26}" class="panelTitle">{esc(title)}</text>
-    <text x="{x+w-20}" y="{y+26}" text-anchor="end" class="panelSub">{esc(subtitle)}</text>
+    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="#0B1324" fill-opacity="0.92" stroke="#1E293B"/>
+    <text x="{x+16}" y="{y+25}" class="panelTitle">{esc(title)}</text>
+    <text x="{x+w-16}" y="{y+25}" text-anchor="end" class="panelSub">{esc(subtitle)}</text>
     {"".join(grid_lines)}
     <path d="{area_d}" fill="url(#{grad_id})" opacity="0.35"/>
     <path class="drawLine" d="{path_d}" fill="none" stroke="{color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="{pts[-1][0]}" cy="{pts[-1][1]}" r="4.2" fill="{color}" stroke="{theme['bg0']}" stroke-width="1.5"/>
-    <text x="{x+pad_l}" y="{y+h-12}" class="axisTxt">{esc(start_d)}</text>
-    <text x="{x+pad_l+pw/2}" y="{y+h-12}" text-anchor="middle" class="axisTxt">{esc(mid_d)}</text>
-    <text x="{x+w-pad_r}" y="{y+h-12}" text-anchor="end" class="axisTxt">{esc(end_d)}</text>
+    <text x="{x+pad_l}" y="{y+h-9}" class="axisTxt">{esc(start_d)}</text>
+    <text x="{x+pad_l+pw/2}" y="{y+h-9}" text-anchor="middle" class="axisTxt">{esc(mid_d)}</text>
+    <text x="{x+w-pad_r}" y="{y+h-9}" text-anchor="end" class="axisTxt">{esc(end_d)}</text>
   </g>"""
 
 
 def _donut_chart_svg(x: int, y: int, w: int, h: int, title: str, items: list[tuple[str, int]], empty_label: str, theme: dict, is_bytes: bool = False) -> str:
     colors = theme["chart"]
-    # Combine top 3 slices + Other (strictly 3 chart colors + muted gray Other)
     cleaned = [(k, v) for k, v in items if v > 0]
     if len(cleaned) > 3:
-        top3 = cleaned[:3]
-        other_sum = sum(v for _, v in cleaned[3:])
-        slices = top3 + [("Other", other_sum)]
+        slices = cleaned[:3] + [("Other", sum(v for _, v in cleaned[3:]))]
     else:
         slices = cleaned
 
     total = sum(v for _, v in slices)
-    cx, cy, r = x + 108, y + 132, 62
+    cx, cy, r = x + 98, y + 118, 54
     circ = 2 * math.pi * r
 
-    rings = []
-    legend = []
+    rings, legend = [], []
     if total <= 0:
-        rings.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{theme["card_border"]}" stroke-width="18"/>')
-        rings.append(f'<text x="{cx}" y="{cy+4}" text-anchor="middle" class="donutCenter">0</text>')
-        legend.append(f'<text x="{x+208}" y="{y+128}" class="legendName">{esc(empty_label)}</text>')
+        rings.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{theme["card_border"]}" stroke-width="16"/>')
+        rings.append(f'<text x="{cx}" y="{cy+5}" text-anchor="middle" class="donutCenter">0</text>')
+        legend.append(f'<text x="{x+186}" y="{y+122}" class="legendName">{esc(empty_label)}</text>')
     else:
         offset = 0.0
         for idx, (label, val) in enumerate(slices):
@@ -964,76 +946,68 @@ def _donut_chart_svg(x: int, y: int, w: int, h: int, title: str, items: list[tup
             seg = frac * circ
             col = colors[min(idx, len(colors) - 1)]
             rings.append(
-                f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{col}" stroke-width="18" '
+                f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{col}" stroke-width="16" '
                 f'stroke-dasharray="{seg:.2f} {circ - seg:.2f}" stroke-dashoffset="{-offset:.2f}" '
                 f'transform="rotate(-90 {cx} {cy})"/>'
             )
             offset += seg
-            ly = y + 86 + idx * 34
+            ly = y + 78 + idx * 30
             pct = round(frac * 100, 1)
             val_txt = f"{pct}%" if is_bytes else f"{val}"
-            legend.append(f'<circle cx="{x+212}" cy="{ly-4}" r="5.5" fill="{col}"/>')
-            legend.append(f'<text x="{x+226}" y="{ly}" class="legendName">{esc(label[:16])}</text>')
-            legend.append(f'<text x="{x+w-22}" y="{ly}" text-anchor="end" class="legendVal">{esc(val_txt)}</text>')
+            legend.append(f'<circle cx="{x+190}" cy="{ly-4}" r="5.2" fill="{col}"/>')
+            legend.append(f'<text x="{x+204}" y="{ly}" class="legendName">{esc(label[:15])}</text>')
+            legend.append(f'<text x="{x+w-18}" y="{ly}" text-anchor="end" class="legendVal">{esc(val_txt)}</text>')
         center_lbl = f"{len(cleaned)} langs" if is_bytes else f"{total} ★"
         rings.append(f'<text x="{cx}" y="{cy+5}" text-anchor="middle" class="donutCenter">{esc(center_lbl)}</text>')
 
     return f"""
   <g>
-    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="16" fill="{theme['card_bg']}" stroke="{theme['card_border']}"/>
-    <text x="{x+20}" y="{y+28}" class="panelTitle">{esc(title)}</text>
+    <rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="#0B1324" fill-opacity="0.92" stroke="#1E293B"/>
+    <text x="{x+16}" y="{y+26}" class="panelTitle">{esc(title)}</text>
     {"".join(rings)}
     {"".join(legend)}
   </g>"""
 
 
-def build_stats_svg(cfg: dict, theme: dict, data: dict) -> str:
-    W, H = 1000, 680
+def build_stats_activity_svg(cfg: dict, theme: dict, data: dict, logo_b64: str) -> str:
+    W, H = 480, 480
     defs, bg = _backdrop_layer(W, H, theme, seed=303)
-    win_chrome = _mac_window_chrome(18, 14, 964, 652, f"Activity Monitor — @{cfg['username']} Live Telemetry", theme, "statsWinClip")
+    bar = _mac_window_bar(W, f"Activity Monitor — @{cfg['username']} 30d", theme, "saClip", logo_b64)
 
-    tiles_meta = [
-        ("TOTAL STARS", data["total_stars"], theme["chart"][2]),
-        ("TOTAL FORKS", data["total_forks"], theme["chart"][0]),
+    tiles = [
+        ("STARS", data["total_stars"], theme["chart"][2]),
+        ("FORKS", data["total_forks"], theme["chart"][0]),
         ("FOLLOWERS", data["followers"], theme["chart"][1]),
-        ("CONTRIB (1Y)", data["yearly_contrib"], "#10B981"),
-        ("PUBLIC REPOS", data["public_repos"], theme["chart"][0]),
+        ("CONTRIB", data["yearly_contrib"], "#10B981"),
+        ("REPOS", data["public_repos"], theme["chart"][0]),
     ]
     tiles_svg = []
-    for idx, (label, val, accent_col) in enumerate(tiles_meta):
-        tx = 38 + idx * 186
+    for idx, (lbl, val, col) in enumerate(tiles):
+        tx = 22 + idx * 88
         tiles_svg.append(f"""
   <g>
-    <rect x="{tx}" y="60" width="174" height="86" rx="14" fill="#0B1324" fill-opacity="0.92" stroke="#1E293B"/>
-    <rect x="{tx}" y="60" width="174" height="3.5" rx="1.8" fill="{accent_col}" fill-opacity="0.9"/>
-    <text x="{tx+16}" y="88" class="tileLbl">{label}</text>
-    <text x="{tx+16}" y="126" class="tileVal">{val}</text>
+    <rect x="{tx}" y="48" width="82" height="68" rx="11" fill="#0B1324" fill-opacity="0.92" stroke="#1E293B"/>
+    <rect x="{tx}" y="48" width="82" height="3" rx="1.5" fill="{col}"/>
+    <text x="{tx+41}" y="70" text-anchor="middle" class="tileLbl">{lbl}</text>
+    <text x="{tx+41}" y="102" text-anchor="middle" class="tileVal">{val}</text>
   </g>""")
 
     contrib_sum_30 = sum(v for _, v in data["daily_contrib"])
     forks_now = data["cum_forks"][-1][1] if data["cum_forks"] else 0
 
     chart1 = _line_chart_svg(
-        38, 162, 454, 236,
+        22, 130, 436, 160,
         "Daily Contributions (30d)", f"{contrib_sum_30} total",
         data["daily_contrib"], theme["chart"][0], "areaGradA", theme,
     )
     chart2 = _line_chart_svg(
-        508, 162, 454, 236,
+        22, 304, 436, 158,
         "Cumulative Forks (30d)", f"{forks_now} total",
         data["cum_forks"], theme["chart"][1], "areaGradB", theme,
     )
-    donut1 = _donut_chart_svg(
-        38, 416, 454, 230,
-        "Languages by Bytes", data["lang_bytes"], "No language data", theme, is_bytes=True,
-    )
-    donut2 = _donut_chart_svg(
-        508, 416, 454, 230,
-        "Stars by Repo", data["star_slices"], f"0 ★ across {data['public_repos']} repos", theme, is_bytes=False,
-    )
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="GitHub Stats Dashboard">
-<title>{esc(cfg['name'])} — MantOS Activity Monitor</title>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="GitHub Activity Charts">
+<title>{esc(cfg['name'])} — 30-Day Activity Telemetry</title>
 <defs>{defs}
   <linearGradient id="areaGradA" x1="0%" y1="0%" x2="0%" y2="100%">
     <stop offset="0%" stop-color="{theme['chart'][0]}" stop-opacity="0.7"/>
@@ -1046,18 +1020,15 @@ def build_stats_svg(cfg: dict, theme: dict, data: dict) -> str:
 </defs>
 <style>
   text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
-  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 600; fill: {theme['text_muted']}; letter-spacing: 0.4px; }}
+  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['text_muted']}; }}
   .aurora1 {{ animation: driftA 21s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
   .aurora2 {{ animation: driftB 25s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
   .star {{ animation: twinkle 4.5s ease-in-out infinite; }}
-  .tileLbl {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; fill: {theme['text_muted']}; }}
-  .tileVal {{ font-size: 30px; font-weight: 800; fill: {theme['text_main']}; }}
-  .panelTitle {{ font-size: 15px; font-weight: 700; fill: {theme['text_main']}; }}
-  .panelSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['accent']}; }}
+  .tileLbl {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: 0.6px; fill: {theme['text_muted']}; }}
+  .tileVal {{ font-size: 22px; font-weight: 800; fill: {theme['text_main']}; }}
+  .panelTitle {{ font-size: 14px; font-weight: 700; fill: {theme['text_main']}; }}
+  .panelSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 600; fill: {theme['accent']}; }}
   .axisTxt {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; fill: {theme['text_muted']}; }}
-  .donutCenter {{ font-size: 15px; font-weight: 700; fill: {theme['text_main']}; }}
-  .legendName {{ font-size: 12.5px; font-weight: 600; fill: {theme['text_sub']}; }}
-  .legendVal {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; fill: {theme['accent_bright']}; }}
   .drawLine {{ stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: draw 2.2s ease-out 0.3s forwards; }}
   @keyframes draw {{ to {{ stroke-dashoffset: 0; }} }}
   @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(18px, 14px); }} }}
@@ -1065,43 +1036,79 @@ def build_stats_svg(cfg: dict, theme: dict, data: dict) -> str:
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.9; }} }}
 </style>
 {bg}
-  {win_chrome}
-  {"".join(tiles_svg)}
-  {chart1}
-  {chart2}
-  {donut1}
-  {donut2}
+{bar}
+{"".join(tiles_svg)}
+{chart1}
+{chart2}
 </svg>
 """
-    return svg
+
+
+def build_stats_breakdown_svg(cfg: dict, theme: dict, data: dict, logo_b64: str) -> str:
+    W, H = 480, 480
+    defs, bg = _backdrop_layer(W, H, theme, seed=317)
+    bar = _mac_window_bar(W, "Activity Monitor — Languages & Stars", theme, "sbClip", logo_b64)
+
+    donut1 = _donut_chart_svg(
+        22, 50, 436, 198,
+        "Languages by Bytes", data["lang_bytes"], "No language data", theme, is_bytes=True,
+    )
+    donut2 = _donut_chart_svg(
+        22, 264, 436, 198,
+        "Stars by Repo", data["star_slices"], f"0 ★ across {data['public_repos']} repos", theme, is_bytes=False,
+    )
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Languages and Stars Breakdown">
+<title>{esc(cfg['name'])} — Languages &amp; Stars</title>
+<defs>{defs}</defs>
+<style>
+  text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
+  .winTitle {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: {theme['text_muted']}; }}
+  .aurora1 {{ animation: driftA 21s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
+  .aurora2 {{ animation: driftB 25s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }}
+  .star {{ animation: twinkle 4.5s ease-in-out infinite; }}
+  .panelTitle {{ font-size: 14px; font-weight: 700; fill: {theme['text_main']}; }}
+  .donutCenter {{ font-size: 15px; font-weight: 700; fill: {theme['text_main']}; }}
+  .legendName {{ font-size: 13px; font-weight: 600; fill: {theme['text_sub']}; }}
+  .legendVal {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: {theme['accent_bright']}; }}
+  @keyframes driftA {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(18px, 14px); }} }}
+  @keyframes driftB {{ from {{ transform: translate(0px, 0px); }} to {{ transform: translate(-18px, -14px); }} }}
+  @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.9; }} }}
+</style>
+{bg}
+{bar}
+{donut1}
+{donut2}
+</svg>
+"""
 
 
 def build_section_svg(title: str, subtitle: str, theme: dict, seed: int) -> str:
-    W, H = 1000, 68
+    W, H = 720, 60
     defs, bg = _backdrop_layer(W, H, theme, seed=seed)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{esc(title)}">
 <title>{esc(title)}</title>
 <defs>{defs}</defs>
 <style>
-  text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
+  text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
   .star {{ animation: twinkle 4s ease-in-out infinite; }}
-  .secT {{ font-size: 20px; font-weight: 800; fill: {theme['text_main']}; letter-spacing: 0.8px; filter: url(#softGlow); }}
-  .secS {{ font-size: 12px; font-weight: 600; fill: {theme['accent']}; letter-spacing: 1.5px; }}
+  .secT {{ font-size: 18px; font-weight: 800; fill: {theme['text_main']}; letter-spacing: 0.6px; filter: url(#softGlow); }}
+  .secS {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 600; fill: {theme['accent']}; letter-spacing: 1px; }}
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.9; }} }}
 </style>
 {bg}
-  <circle cx="34" cy="34" r="5" fill="{theme['accent']}"/>
-  <text x="52" y="40" class="secT">{esc(title)}</text>
-  <text x="966" y="39" text-anchor="end" class="secS">{esc(subtitle)}</text>
+  <circle cx="28" cy="30" r="4.5" fill="{theme['accent']}"/>
+  <text x="44" y="36" class="secT">{esc(title)}</text>
+  <text x="694" y="35" text-anchor="end" class="secS">{esc(subtitle)}</text>
 </svg>
 """
 
 
 def build_divider_svg(theme: dict) -> str:
-    W, H = 1000, 32
+    W, H = 720, 26
     dots = "".join(
-        f'<circle cx="{80 + i*28}" cy="16" r="{round(1.0 + 0.9 * math.sin(i*0.4)**2, 2)}" fill="{theme["accent"]}" fill-opacity="{round(0.2 + 0.55 * math.sin(i*math.pi/30), 2)}"/>'
-        for i in range(31)
+        f'<circle cx="{48 + i*26}" cy="13" r="{round(1.0 + 0.9 * math.sin(i*0.4)**2, 2)}" fill="{theme["accent"]}" fill-opacity="{round(0.2 + 0.55 * math.sin(i*math.pi/24), 2)}"/>'
+        for i in range(25)
     )
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Divider">
 <title>Section Divider</title>
@@ -1112,20 +1119,20 @@ def build_divider_svg(theme: dict) -> str:
     <stop offset="100%" stop-color="{theme['accent']}" stop-opacity="0"/>
   </linearGradient>
 </defs>
-<line x1="40" y1="16" x2="960" y2="16" stroke="url(#divG)" stroke-width="1.2"/>
+<line x1="24" y1="13" x2="696" y2="13" stroke="url(#divG)" stroke-width="1.2"/>
 {dots}
 </svg>
 """
 
 
 def build_footer_svg(cfg: dict, theme: dict, logo_b64: str = "") -> str:
-    W, H = 1000, 108
+    W, H = 720, 96
     defs, bg = _backdrop_layer(W, H, theme, seed=404)
     ft_line = f'"{cfg["tagline"]}"  —  {cfg["name"]}'
-    ft_sz = fit_font_size(ft_line, 820.0, 15.0, min_size=11.0, char_factor=0.52)
-    est_half_w = (len(ft_line) * ft_sz * 0.50) / 2.0
-    logo_x = max(36, round(514 - est_half_w - 34))
-    ft_logo_svg = f'<image href="{logo_b64}" x="{logo_x}" y="29" width="24" height="24"/>' if logo_b64 else ""
+    ft_sz = fit_font_size(ft_line, 560.0, 14.2, min_size=10.5, char_factor=0.52)
+    est_half_w = (len(ft_line) * ft_sz * 0.52) / 2.0
+    logo_x = max(24, round(380 - est_half_w - 40))
+    ft_logo_svg = f'<image href="{logo_b64}" x="{logo_x}" y="22" width="22" height="22"/>' if logo_b64 else ""
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Profile Footer">
 <title>{esc(cfg['name'])} — Footer</title>
 <defs>{defs}</defs>
@@ -1133,13 +1140,13 @@ def build_footer_svg(cfg: dict, theme: dict, logo_b64: str = "") -> str:
   text {{ font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }}
   .star {{ animation: twinkle 4s ease-in-out infinite; }}
   .ftMain {{ font-size: {ft_sz}px; font-weight: 700; fill: {theme['text_main']}; filter: url(#softGlow); }}
-  .ftSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; fill: {theme['text_muted']}; }}
+  .ftSub {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; fill: {theme['text_muted']}; }}
   @keyframes twinkle {{ 0%, 100% {{ opacity: 0.25; }} 50% {{ opacity: 0.9; }} }}
 </style>
 {bg}
   {ft_logo_svg}
-  <text x="514" y="47" text-anchor="middle" class="ftMain">{esc(ft_line)}</text>
-  <text x="500" y="74" text-anchor="middle" class="ftSub">MantOS WebOS · mantos.in · @PremiumITPark · Surat, Gujarat · Auto-refreshed daily</text>
+  <text x="380" y="38" text-anchor="middle" class="ftMain">{esc(ft_line)}</text>
+  <text x="360" y="64" text-anchor="middle" class="ftSub">MantOS WebOS · mantos.in · @PremiumITPark · Surat, Gujarat</text>
 </svg>
 """
 
@@ -1158,30 +1165,51 @@ def write_readme(cfg: dict, theme: dict):
         f'<a href="{esc(links["email"])}"><img src="https://img.shields.io/badge/Email-riziyamantra%40gmail.com-{bcol}?style=for-the-badge&labelColor=020617&logo=gmail&logoColor=22D3EE" alt="Email"/></a>',
         f'<a href="{esc(links["github"])}"><img src="https://img.shields.io/badge/GitHub-%40{esc(cfg["username"])}-{bcol}?style=for-the-badge&labelColor=020617&logo=github&logoColor=22D3EE" alt="GitHub"/></a>',
     ])
-    md = f"""<div align="center">
-  <img src="assets/hero.svg" width="100%" alt="{esc(cfg['name'])} animated hero" />
-  <br/><br/>
+    # Width="430" fits 2 cards side-by-side in GitHub's 896px desktop column and auto-stacks full-width on mobile!
+    md = f"""<p align="center">
+  <img src="assets/hero_profile.svg" width="430" alt="{esc(cfg['name'])} MantOS profile window" />
+  <img src="assets/hero_avatar.svg" width="430" alt="{esc(cfg['name'])} animated dot portrait" />
+</p>
+
+<p align="center">
   <img src="assets/divider.svg" width="100%" alt="divider" />
   <img src="assets/section_about.svg" width="100%" alt="About and Repositories" />
-  <br/>
-  <img src="assets/about.svg" width="100%" alt="{esc(cfg['name'])} ID card and featured repositories" />
-  <br/><br/>
+</p>
+
+<p align="center">
+  <img src="assets/about_id.svg" width="430" alt="{esc(cfg['name'])} Creator ID card" />
+  <img src="assets/about_repos.svg" width="430" alt="Featured Repositories" />
+</p>
+
+<p align="center">
   <img src="assets/divider.svg" width="100%" alt="divider" />
-  <img src="assets/section_stats.svg" width="100%" alt="GitHub Stats" />
-  <br/>
-  <img src="assets/stats.svg" width="100%" alt="{esc(cfg['name'])} GitHub statistics" />
-  <br/><br/>
+  <img src="assets/section_stats.svg" width="100%" alt="GitHub Analytics" />
+</p>
+
+<p align="center">
+  <img src="assets/stats_activity.svg" width="430" alt="30-day GitHub activity" />
+  <img src="assets/stats_breakdown.svg" width="430" alt="Languages and stars breakdown" />
+</p>
+
+<p align="center">
   {" ".join(badges)}
-  <br/><br/>
+</p>
+
+<p align="center">
   <img src="assets/footer.svg" width="100%" alt="{esc(cfg['name'])} footer" />
-</div>
+</p>
 """
     with open(os.path.join(BASE_DIR, "README.md"), "w", encoding="utf-8") as fh:
         fh.write(md)
 
 
 def validate_outputs(cfg: dict):
-    svg_files = ["hero.svg", "section_about.svg", "about.svg", "section_stats.svg", "stats.svg", "divider.svg", "footer.svg"]
+    svg_files = [
+        "hero_profile.svg", "hero_avatar.svg",
+        "section_about.svg", "about_id.svg", "about_repos.svg",
+        "section_stats.svg", "stats_activity.svg", "stats_breakdown.svg",
+        "divider.svg", "footer.svg",
+    ]
     for name in svg_files:
         p = os.path.join(ASSETS_DIR, name)
         assert os.path.isfile(p), f"Missing SVG: {p}"
@@ -1192,15 +1220,15 @@ def validate_outputs(cfg: dict):
         low = raw.lower()
         assert "<animate" not in low, f"SMIL <animate> found in {name}"
         assert "<script" not in low, f"<script> found in {name}"
-        # Allow standard W3 SVG xmlns URL only; reject any other http/https URL
         non_ns = re.sub(r'xmlns="http://www\.w3\.org/2000/svg"', "", raw)
         assert "http://" not in non_ns and "https://" not in non_ns, f"External URL found in {name}"
 
-    hero_raw = open(os.path.join(ASSETS_DIR, "hero.svg"), "r", encoding="utf-8").read()
-    hero_circles = len(re.findall(r'<circle class="hd"', hero_raw))
+    avatar_raw = open(os.path.join(ASSETS_DIR, "hero_avatar.svg"), "r", encoding="utf-8").read()
+    hero_circles = len(re.findall(r'<circle class="hd"', avatar_raw))
     assert hero_circles >= 3000, f"Hero intro dots < 3000 ({hero_circles})"
-    # Verify one character <tspan> per letter of name inside heroName text
-    m = re.search(r'class="heroName"[^>]*>(.*?)</text>', hero_raw, re.S)
+
+    prof_raw = open(os.path.join(ASSETS_DIR, "hero_profile.svg"), "r", encoding="utf-8").read()
+    m = re.search(r'class="heroName"[^>]*>(.*?)</text>', prof_raw, re.S)
     assert m, "heroName element missing"
     tspans = re.findall(r'<tspan class="ch"[^>]*>(.*?)</tspan>', m.group(1))
     assert len(tspans) == len(cfg["name"]), f"Expected {len(cfg['name'])} name tspans, got {len(tspans)}"
@@ -1209,7 +1237,7 @@ def validate_outputs(cfg: dict):
     for img_src in re.findall(r'src="(assets/[^"]+)"', readme_raw):
         assert os.path.isfile(os.path.join(BASE_DIR, img_src)), f"README image missing: {img_src}"
 
-    print(f"[OK] Validated all {len(svg_files)} SVGs | hero intro dots={hero_circles} | name tspans={len(tspans)}")
+    print(f"[OK] Validated all {len(svg_files)} responsive SVGs | hero dots={hero_circles} | name tspans={len(tspans)}")
 
 
 def main():
@@ -1220,12 +1248,21 @@ def main():
     logo_b64 = _get_logo_b64()
     data = fetch_github_data(cfg["username"])
 
+    # Remove old monolithic SVG files if leftover
+    for legacy in ("hero.svg", "about.svg", "stats.svg"):
+        lp = os.path.join(ASSETS_DIR, legacy)
+        if os.path.isfile(lp):
+            os.remove(lp)
+
     outputs = {
-        "hero.svg": build_hero_svg(cfg, theme, rgba_b64, dots, logo_b64),
-        "section_about.svg": build_section_svg("ABOUT & FEATURED REPOS", "MANTOS PASS + TOP 4 PROJECTS", theme, 211),
-        "about.svg": build_about_svg(cfg, theme, face_b64, data, logo_b64),
-        "section_stats.svg": build_section_svg("GITHUB ANALYTICS", "30-DAY TELEMETRY & BREAKDOWN", theme, 311),
-        "stats.svg": build_stats_svg(cfg, theme, data),
+        "hero_profile.svg": build_hero_profile_svg(cfg, theme, logo_b64),
+        "hero_avatar.svg": build_hero_avatar_svg(cfg, theme, rgba_b64, dots, logo_b64),
+        "section_about.svg": build_section_svg("ABOUT & FEATURED REPOS", "CREATOR PASS + TOP 4", theme, 211),
+        "about_id.svg": build_about_id_svg(cfg, theme, face_b64, data, logo_b64),
+        "about_repos.svg": build_about_repos_svg(cfg, theme, data, logo_b64),
+        "section_stats.svg": build_section_svg("GITHUB ANALYTICS", "30D TELEMETRY", theme, 311),
+        "stats_activity.svg": build_stats_activity_svg(cfg, theme, data, logo_b64),
+        "stats_breakdown.svg": build_stats_breakdown_svg(cfg, theme, data, logo_b64),
         "divider.svg": build_divider_svg(theme),
         "footer.svg": build_footer_svg(cfg, theme, logo_b64),
     }
